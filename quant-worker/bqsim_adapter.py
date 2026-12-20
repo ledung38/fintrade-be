@@ -36,6 +36,31 @@ class PortfolioStrategySpec:
     max_weight: float = 1.0
     barrier_timeout_sec: float = 3.0
     min_bars_required: int = 30
+    requires_derivatives: bool = False
+
+
+def parse_derivatives_feed_mode(value: str) -> str:
+    norm = (value or "auto").strip().lower()
+    if norm in ("true", "1", "yes", "on"):
+        return "true"
+    if norm in ("false", "0", "no", "off"):
+        return "false"
+    return "auto"
+
+
+def should_sync_derivatives(feed_mode: str, spec: PortfolioStrategySpec) -> bool:
+    """
+    Quyết định có đồng bộ Binance Futures derivatives (perp_basis, funding_rate) cho strategy này hay không:
+      - "true" : luôn bật cho mọi strategy
+      - "false": luôn tắt
+      - "auto" : tự động bật khi strategy đặt `requiresDerivatives: true`
+    """
+    mode = parse_derivatives_feed_mode(feed_mode)
+    if mode == "true":
+        return True
+    if mode == "false":
+        return False
+    return bool(spec.requires_derivatives)
 
 
 def load_portfolio_strategies(config_path: str) -> List[PortfolioStrategySpec]:
@@ -73,6 +98,7 @@ def load_portfolio_strategies(config_path: str) -> List[PortfolioStrategySpec]:
                 max_weight=float(item.get("maxWeight", 1.0)),
                 barrier_timeout_sec=float(item.get("barrierTimeoutSec", 3.0)),
                 min_bars_required=int(item.get("minBarsRequired", 30)),
+                requires_derivatives=bool(item.get("requiresDerivatives", False)),
             )
         )
 
@@ -151,16 +177,115 @@ class BQSimModuleLoader:
         return cls
 
 
+BARS_PER_DAY_MAP = {
+    "1m": 1440,
+    "5m": 288,
+    "15m": 96,
+    "1h": 24,
+    "4h": 6,
+    "1d": 1,
+}
+
+
+def compute_order_flow_imbalance(
+    quote_volume: np.ndarray,
+    taker_buy_quote_volume: np.ndarray,
+    volume: np.ndarray,
+    taker_buy_volume: np.ndarray,
+) -> np.ndarray:
+    """Order Flow Imbalance trong [-1, +1], khớp 1:1 với BQSim."""
+    ofi = np.full(volume.shape, np.nan, dtype=np.float64)
+    ok_q = np.isfinite(quote_volume) & np.isfinite(taker_buy_quote_volume) & (quote_volume > EPS)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        ofi = np.where(ok_q, (2.0 * taker_buy_quote_volume - quote_volume) / np.where(ok_q, quote_volume, 1.0), ofi)
+
+    need_fb = (~np.isfinite(ofi)) & np.isfinite(volume) & np.isfinite(taker_buy_volume) & (volume > EPS)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        ofi = np.where(need_fb, (2.0 * taker_buy_volume - volume) / np.where(need_fb, volume, 1.0), ofi)
+
+    return np.where(np.isfinite(ofi), np.clip(ofi, -1.0, 1.0), np.nan)
+
+
+def compute_causal_residual_features(
+    returns: np.ndarray,
+    btc_idx: Optional[int],
+    window: int,
+    min_obs: int = 10,
+    beta_min: float = -2.0,
+    beta_max: float = 4.0,
+    univ_mask: Optional[np.ndarray] = None,
+):
+    """
+    Tính (btc_beta, idiosyncratic_return, market_excess_return) nhân quả (strictly causal),
+    khớp 1:1 với BQSim/data_loader/dl_residual_return.py.
+    """
+    num_bars, num_tickers = returns.shape
+    btc_beta = np.full((num_bars, num_tickers), np.nan, dtype=np.float64)
+    idio_ret = np.full((num_bars, num_tickers), np.nan, dtype=np.float64)
+    mkt_excess = np.full((num_bars, num_tickers), np.nan, dtype=np.float64)
+
+    eff_window = max(int(window), 2)
+    eff_min_obs = max(min(int(min_obs), eff_window), 2)
+
+    for di in range(num_bars):
+        row = returns[di]
+        valid_row = (np.asarray(univ_mask[di], dtype=bool) & np.isfinite(row)) if univ_mask is not None else np.isfinite(row)
+        if np.any(valid_row):
+            med = float(np.median(row[valid_row]))
+            mkt_excess[di] = np.where(np.isfinite(row), row - med, np.nan)
+
+        if btc_idx is None or di < eff_min_obs:
+            continue
+
+        w_start = max(0, di - eff_window)
+        win_ret = returns[w_start:di]
+        btc_win = win_ret[:, btc_idx]
+        btc_fin = np.isfinite(btc_win)
+        if int(np.sum(btc_fin)) < eff_min_obs:
+            continue
+
+        pair_ok = np.isfinite(win_ret) & btc_fin[:, None]
+        counts = np.sum(pair_ok, axis=0)
+        denom_cnt = np.where(counts > 0, counts, 1)
+
+        mean_x = np.sum(np.where(pair_ok, btc_win[:, None], 0.0), axis=0) / denom_cnt
+        mean_y = np.sum(np.where(pair_ok, win_ret, 0.0), axis=0) / denom_cnt
+
+        dx = np.where(pair_ok, btc_win[:, None] - mean_x[None, :], 0.0)
+        dy = np.where(pair_ok, win_ret - mean_y[None, :], 0.0)
+        var_x = np.sum(dx * dx, axis=0)
+        cov_xy = np.sum(dx * dy, axis=0)
+
+        valid_beta = (counts >= eff_min_obs) & (var_x > EPS)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            raw_beta = np.where(valid_beta, cov_xy / np.where(valid_beta, var_x, 1.0), np.nan)
+        clipped_beta = np.where(np.isfinite(raw_beta), np.clip(raw_beta, beta_min, beta_max), np.nan)
+        clipped_beta[btc_idx] = 1.0
+        btc_beta[di] = clipped_beta
+
+        r_btc = row[btc_idx]
+        if np.isfinite(r_btc):
+            resid = np.where(np.isfinite(row) & np.isfinite(clipped_beta), row - clipped_beta * r_btc, np.nan)
+            resid[btc_idx] = 0.0
+            idio_ret[di] = resid
+
+    return btc_beta, idio_ret, mkt_excess
+
+
 def build_panel_global_data(
     buffer: CandleBuffer,
     tickers: Sequence[str],
     interval: str,
     universe_name: str,
+    residual_days: int = 20,
+    derivatives_cache: Any = None,
 ) -> Optional[dict]:
     """
     Chuyển dữ liệu từ CandleBuffer sang ma trận 2D `global_data` đúng chuẩn 1:1 của BQSim:
     - shape (T, K): T = số cây nến đã căn chỉnh theo openTime, K = số đồng coin trong Universe.
-    - Cung cấp đầy đủ: dates, tickers, open, high, low, close, volume, return, ALL, <universe_name>, end_sim_di.
+    - Cung cấp đầy đủ: dates, tickers, ticker_map, open, high, low, close, volume, quote_volume,
+      taker_buy_volume, taker_buy_quote_volume, ofi, return, btc_beta, idiosyncratic_return,
+      market_excess_return, ALL, <universe_name>, bars_per_day, periods_per_year, end_sim_di.
     """
     upper_tickers = [t.upper() for t in tickers]
     if not upper_tickers:
@@ -178,12 +303,22 @@ def build_panel_global_data(
         for idx in range(len(arr)):
             ot = int(arr.open_times[idx])
             all_open_times.add(ot)
+            c_val = float(arr.closes[idx])
+            v_val = float(arr.volumes[idx])
+            qv_val = float(arr.quote_volumes[idx]) if arr.quote_volumes is not None else float("nan")
+            if not math.isfinite(qv_val) or qv_val <= 0.0:
+                qv_val = c_val * v_val if math.isfinite(c_val) and math.isfinite(v_val) else float("nan")
+            tbv_val = float(arr.taker_buy_volumes[idx]) if arr.taker_buy_volumes is not None else float("nan")
+            tbq_val = float(arr.taker_buy_quote_volumes[idx]) if arr.taker_buy_quote_volumes is not None else float("nan")
             sym_rows[ot] = {
                 "o": float(arr.opens[idx]),
                 "h": float(arr.highs[idx]),
                 "l": float(arr.lows[idx]),
-                "c": float(arr.closes[idx]),
-                "v": float(arr.volumes[idx]),
+                "c": c_val,
+                "v": v_val,
+                "qv": qv_val,
+                "tbv": tbv_val,
+                "tbq": tbq_val,
             }
         series_map[sym] = sym_rows
 
@@ -199,6 +334,9 @@ def build_panel_global_data(
     lows = np.full((num_bars, num_tickers), np.nan, dtype=np.float64)
     closes = np.full((num_bars, num_tickers), np.nan, dtype=np.float64)
     volumes = np.full((num_bars, num_tickers), np.nan, dtype=np.float64)
+    quote_volumes = np.full((num_bars, num_tickers), np.nan, dtype=np.float64)
+    taker_buy_volumes = np.full((num_bars, num_tickers), np.nan, dtype=np.float64)
+    taker_buy_quote_volumes = np.full((num_bars, num_tickers), np.nan, dtype=np.float64)
     valid = np.zeros((num_bars, num_tickers), dtype=bool)
 
     for j, sym in enumerate(upper_tickers):
@@ -213,27 +351,74 @@ def build_panel_global_data(
                 lows[i, j] = rec["l"]
                 closes[i, j] = rec["c"]
                 volumes[i, j] = rec["v"]
+                quote_volumes[i, j] = rec["qv"]
+                taker_buy_volumes[i, j] = rec["tbv"]
+                taker_buy_quote_volumes[i, j] = rec["tbq"]
                 valid[i, j] = math.isfinite(rec["c"]) and rec["c"] > 0.0
 
-    returns = np.zeros((num_bars, num_tickers), dtype=np.float64)
+    returns = np.full((num_bars, num_tickers), np.nan, dtype=np.float64)
     if num_bars > 1:
         prev_c = closes[:-1, :]
         cur_c = closes[1:, :]
         ok = np.isfinite(prev_c) & np.isfinite(cur_c) & (prev_c > EPS)
-        returns[1:, :] = np.where(ok, (cur_c - prev_c) / np.where(ok, prev_c, 1.0), 0.0)
+        returns[1:, :] = np.where(ok, (cur_c - prev_c) / np.where(ok, prev_c, 1.0), np.nan)
+
+    ofi = compute_order_flow_imbalance(
+        quote_volumes, taker_buy_quote_volumes, volumes, taker_buy_volumes
+    )
+
+    bars_per_day = BARS_PER_DAY_MAP.get(interval, 1)
+    ticker_map = {t: idx for idx, t in enumerate(upper_tickers)}
+    btc_idx = ticker_map.get("BTCUSDT")
+    res_window = residual_days * bars_per_day
+    res_min_obs = max(10, min(res_window // 3, 20))
+    btc_beta, idio_ret, mkt_excess = compute_causal_residual_features(
+        returns=returns,
+        btc_idx=btc_idx,
+        window=res_window,
+        min_obs=res_min_obs,
+        univ_mask=valid,
+    )
+
+    if derivatives_cache is not None:
+        deriv_arrays = derivatives_cache.align_to_panel(sorted_times, upper_tickers, interval)
+    else:
+        nan_shape = (num_bars, num_tickers)
+        deriv_arrays = {
+            "funding_rate": np.full(nan_shape, np.nan, dtype=np.float64),
+            "open_interest": np.full(nan_shape, np.nan, dtype=np.float64),
+            "perp_basis": np.full(nan_shape, np.nan, dtype=np.float64),
+            "perp_basis_high": np.full(nan_shape, np.nan, dtype=np.float64),
+            "perp_basis_low": np.full(nan_shape, np.nan, dtype=np.float64),
+        }
 
     univ_upper = universe_name.strip().upper()
     global_data = {
         "dates": np.array(sorted_times, dtype=np.int64),
         "tickers": upper_tickers,
+        "ticker_map": ticker_map,
         "open": opens,
         "high": highs,
         "low": lows,
         "close": closes,
         "volume": volumes,
+        "quote_volume": quote_volumes,
+        "taker_buy_volume": taker_buy_volumes,
+        "taker_buy_quote_volume": taker_buy_quote_volumes,
+        "ofi": ofi,
         "return": returns,
+        "btc_beta": btc_beta,
+        "idiosyncratic_return": idio_ret,
+        "market_excess_return": mkt_excess,
+        "funding_rate": deriv_arrays["funding_rate"],
+        "open_interest": deriv_arrays["open_interest"],
+        "perp_basis": deriv_arrays["perp_basis"],
+        "perp_basis_high": deriv_arrays["perp_basis_high"],
+        "perp_basis_low": deriv_arrays["perp_basis_low"],
         "ALL": valid,
         univ_upper: valid,
+        "bars_per_day": bars_per_day,
+        "periods_per_year": 365 * bars_per_day,
         "start_sim_di": num_bars - 1,
         "end_sim_di": num_bars - 1,
     }

@@ -1,10 +1,6 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { IsEnum, IsOptional, IsString, Matches } from 'class-validator';
-import {
-  BalanceTypeEnum,
-  LedgerDirectionEnum,
-  LedgerReferenceTypeEnum,
-} from 'src/constant/trading.enum';
+import { BalanceTypeEnum, LedgerDirectionEnum, LedgerReferenceTypeEnum } from 'src/constant/trading.enum';
 import { PageOptionsDto } from '../paginate.dto';
 
 export class GetLedgerDto extends PageOptionsDto {
@@ -46,4 +42,3 @@ export class LedgerEntryResponse {
   note?: string;
   createdAt: Date;
 }
-

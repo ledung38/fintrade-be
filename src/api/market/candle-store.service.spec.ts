@@ -97,16 +97,33 @@ describe('CandleStoreService (2-Tier RAM Ring Buffer + PostgreSQL Store)', () =>
       },
     ]);
 
-    const historical = await service.getClosedCandles(
-      'BTCUSDT',
-      '5m',
-      10,
-      1700000300000,
-    );
+    const historical = await service.getClosedCandles('BTCUSDT', '5m', 10, 1700000300000);
 
     expect(mockQueryBuilder.getMany).toHaveBeenCalledTimes(1);
     expect(historical).toHaveLength(1);
     expect(historical[0].openTime).toBe(1700000000000);
     expect(historical[0].isClosed).toBe(true);
+  });
+
+  it('should persist and restore order-flow columns (quoteVolume, takerBuyVolume, takerBuyQuoteVolume)', async () => {
+    const withOrderFlow: Candlestick = {
+      ...makeClosed(1700000900000, '66000.00'),
+      quoteVolume: '660000.00',
+      takerBuyVolume: '6.50',
+      takerBuyQuoteVolume: '429000.00',
+    };
+
+    await service.saveClosedCandle(withOrderFlow);
+
+    expect(mockQueryBuilder.values).toHaveBeenCalledWith([
+      expect.objectContaining({
+        quoteVolume: '660000.00000000',
+        takerBuyVolume: '6.50000000',
+        takerBuyQuoteVolume: '429000.00000000',
+      }),
+    ]);
+
+    const cached = await service.getClosedCandles('BTCUSDT', '5m', 10);
+    expect(cached[0].takerBuyQuoteVolume).toBe('429000.00000000');
   });
 });

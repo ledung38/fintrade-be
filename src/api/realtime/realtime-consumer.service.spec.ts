@@ -1,9 +1,4 @@
-import {
-  CurrencyEnum,
-  OrderSideEnum,
-  OrderStatusEnum,
-  OrderTypeEnum,
-} from 'src/constant/trading.enum';
+import { CurrencyEnum, OrderSideEnum, OrderStatusEnum, OrderTypeEnum } from 'src/constant/trading.enum';
 import { RealtimeConsumerService } from './realtime-consumer.service';
 
 describe('RealtimeConsumerService (Event Bridge & Multi-Channel Broadcast)', () => {
@@ -80,10 +75,7 @@ describe('RealtimeConsumerService (Event Bridge & Multi-Channel Broadcast)', () 
       );
 
       // Kích hoạt depth throttler cho BTCUSDT
-      expect(mockOrderbookThrottler.trigger).toHaveBeenCalledWith(
-        'BTCUSDT',
-        expect.any(Function),
-      );
+      expect(mockOrderbookThrottler.trigger).toHaveBeenCalledWith('BTCUSDT', expect.any(Function));
     });
   });
 
@@ -134,10 +126,7 @@ describe('RealtimeConsumerService (Event Bridge & Multi-Channel Broadcast)', () 
       );
 
       // 4. Kích hoạt depth throttler
-      expect(mockOrderbookThrottler.trigger).toHaveBeenCalledWith(
-        'BTCUSDT',
-        expect.any(Function),
-      );
+      expect(mockOrderbookThrottler.trigger).toHaveBeenCalledWith('BTCUSDT', expect.any(Function));
     });
   });
 
@@ -222,11 +211,7 @@ describe('RealtimeConsumerService (Event Bridge & Multi-Channel Broadcast)', () 
     it('should query depth from matching service and publish to public:orderbook:<symbol>', async () => {
       await service.broadcastOrderbookDepth('BTCUSDT');
 
-      expect(mockMatchingService.getOrderBookDepth).toHaveBeenCalledWith(
-        'BTCUSDT',
-        20,
-        'merged',
-      );
+      expect(mockMatchingService.getOrderBookDepth).toHaveBeenCalledWith('BTCUSDT', 20, 'merged');
       expect(mockRealtimeService.publish).toHaveBeenCalledWith(
         'public:orderbook:BTCUSDT',
         expect.objectContaining({

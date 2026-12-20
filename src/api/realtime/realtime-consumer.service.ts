@@ -1,8 +1,4 @@
-import {
-  Injectable,
-  Logger,
-  OnModuleInit,
-} from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { CandleAggregatorService } from 'src/api/market/candle-aggregator.service';
 import { MatchingService } from 'src/api/matching/matching.service';
 import { OrderRabbitmqService } from 'src/api/order/order-rabbitmq.service';
@@ -51,10 +47,7 @@ export class RealtimeConsumerService implements OnModuleInit {
 
     // 2. Luồng nến OHLCV (1s, 1m, 15m) phục vụ vẽ đồ thị TradingView Lightweight Charts
     this.candleAggregator.onCandle((candle, isClosed) => {
-      const channel = CENTRIFUGO_CHANNELS.candles(
-        candle.symbol,
-        candle.interval,
-      );
+      const channel = CENTRIFUGO_CHANNELS.candles(candle.symbol, candle.interval);
       this.realtimeService.publish(channel, {
         type: 'CANDLE',
         isClosed,
@@ -64,9 +57,7 @@ export class RealtimeConsumerService implements OnModuleInit {
 
     // 3. Luồng Binance L2 Depth (@depth20@1000ms) -> kích hoạt broadcast Merged OrderBook có throttle
     this.candleAggregator.onExternalDepth?.((symbol) => {
-      this.orderbookThrottler.trigger(symbol, (sym) =>
-        this.broadcastOrderbookDepth(sym),
-      );
+      this.orderbookThrottler.trigger(symbol, (sym) => this.broadcastOrderbookDepth(sym));
     });
 
     this.logger.log('Subscribed to CandleAggregator live ticks, candles & L2 depth stream for Centrifugo broadcast.');
@@ -85,9 +76,7 @@ export class RealtimeConsumerService implements OnModuleInit {
       },
     );
 
-    this.logger.log(
-      `Realtime consumer active on queue [${this.REALTIME_EVENT_QUEUE}] (bindingPattern='#')`,
-    );
+    this.logger.log(`Realtime consumer active on queue [${this.REALTIME_EVENT_QUEUE}] (bindingPattern='#')`);
   }
 
   /**
@@ -110,9 +99,7 @@ export class RealtimeConsumerService implements OnModuleInit {
 
       // Kích hoạt cập nhật Sổ Lệnh có kiểm soát tần suất (Throttle 100ms)
       if (orderEvent.symbol) {
-        this.orderbookThrottler.trigger(orderEvent.symbol, (symbol) =>
-          this.broadcastOrderbookDepth(symbol),
-        );
+        this.orderbookThrottler.trigger(orderEvent.symbol, (symbol) => this.broadcastOrderbookDepth(symbol));
       }
       return;
     }
@@ -149,9 +136,7 @@ export class RealtimeConsumerService implements OnModuleInit {
       }
 
       // 2.4. Kích hoạt cập nhật Sổ Lệnh (Throttle 100ms)
-      this.orderbookThrottler.trigger(tradeEvent.symbol, (symbol) =>
-        this.broadcastOrderbookDepth(symbol),
-      );
+      this.orderbookThrottler.trigger(tradeEvent.symbol, (symbol) => this.broadcastOrderbookDepth(symbol));
       return;
     }
 
@@ -207,9 +192,7 @@ export class RealtimeConsumerService implements OnModuleInit {
         data: depth,
       });
     } catch (err) {
-      this.logger.warn(
-        `Failed to broadcast orderbook depth for ${symbol}: ${(err as Error).message}`,
-      );
+      this.logger.warn(`Failed to broadcast orderbook depth for ${symbol}: ${(err as Error).message}`);
     }
   }
 }

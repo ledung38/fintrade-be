@@ -1,11 +1,6 @@
 import { NotFoundException } from '@nestjs/common';
 import { Candlestick } from 'src/api/market/market.interface';
-import {
-  BotTypeEnum,
-  ExecutionModeEnum,
-  LedgerReferenceTypeEnum,
-  OrderSideEnum,
-} from 'src/constant/trading.enum';
+import { BotTypeEnum, ExecutionModeEnum, LedgerReferenceTypeEnum, OrderSideEnum } from 'src/constant/trading.enum';
 import { BotConfig } from 'src/entities/bot-config.entity';
 import { BotPosition } from 'src/entities/bot-position.entity';
 import { Trade } from 'src/entities/trade.entity';
@@ -174,11 +169,7 @@ describe('BotAnalyticsService & Pure Quant Analytics Helpers', () => {
         } as BotPosition,
       ];
 
-      const audit = replayBotTradesForAudit(
-        { ...baseBot, realizedPnl: '250.00000000' },
-        trades,
-        driftedPositions,
-      );
+      const audit = replayBotTradesForAudit({ ...baseBot, realizedPnl: '250.00000000' }, trades, driftedPositions);
       expect(audit.isConsistent).toBe(false);
       expect(audit.replayedRealizedPnl).toBe('0.00000000');
       expect(audit.diffRealizedPnl).toBe('250.00000000');
@@ -321,14 +312,11 @@ describe('BotAnalyticsService & Pure Quant Analytics Helpers', () => {
     it('throws NotFoundException when auditing a bot that does not belong to user', async () => {
       const { service, botConfigRepo } = createService();
       botConfigRepo.findOne.mockResolvedValue(null);
-      await expect(service.auditBotProfit(1, 999)).rejects.toThrow(
-        NotFoundException,
-      );
+      await expect(service.auditBotProfit(1, 999)).rejects.toThrow(NotFoundException);
     });
 
     it('appends live Mark-to-Market equity point when querying bot equity history', async () => {
-      const { service, botConfigRepo, botPositionRepo, botSnapshotRepo } =
-        createService();
+      const { service, botConfigRepo, botPositionRepo, botSnapshotRepo } = createService();
 
       const mockBot = {
         id: 7,
@@ -401,12 +389,7 @@ describe('BotAnalyticsService & Pure Quant Analytics Helpers', () => {
       ]);
 
       // Total Equity = 6000 USDT + 0.1 * 65000 = 12500 USDT; Net deposits = 10000 -> PnL +2500 (+25%)
-      const res = await service.getPersonalEquityHistory(
-        1,
-        '7d',
-        ExecutionModeEnum.PAPER,
-        false,
-      );
+      const res = await service.getPersonalEquityHistory(1, '7d', ExecutionModeEnum.PAPER, false);
       expect(res.points).toHaveLength(1);
       expect(res.points[0].equityUsdt).toBe('12500.00000000');
       expect(res.points[0].totalPnl).toBe('2500.00000000');

@@ -166,24 +166,13 @@ describe('CandleAggregatorService (1s Tick Aggregator & Exchange Kline Bridge)',
     expect(tickListener).toHaveBeenCalledTimes(1);
 
     // 2. Older !miniTicker@arr at t=1500 -> MUST be rejected
-    const acceptedStale = service.updateReferencePrice(
-      'BTCUSDT',
-      '95100.00',
-      1500,
-      'mini_ticker',
-    );
+    const acceptedStale = service.updateReferencePrice('BTCUSDT', '95100.00', 1500, 'mini_ticker');
     expect(acceptedStale).toBe(false);
     expect(service.getLatestPrice('BTCUSDT')?.price).toBe('95200.00');
     expect(priceListener).not.toHaveBeenCalled();
 
     // 3. Newer !miniTicker@arr for altcoin ZECUSDT at t=2500 -> accepted, fires priceListener ONLY (not tickListener)
-    const acceptedFresh = service.updateReferencePrice(
-      'ZECUSDT',
-      '49.50',
-      2500,
-      'mini_ticker',
-      '1000',
-    );
+    const acceptedFresh = service.updateReferencePrice('ZECUSDT', '49.50', 2500, 'mini_ticker', '1000');
     expect(acceptedFresh).toBe(true);
     expect(service.getLatestPrice('ZECUSDT')?.price).toBe('49.50');
     expect(priceListener).toHaveBeenCalledTimes(1);

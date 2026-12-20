@@ -1,10 +1,4 @@
-import {
-  Injectable,
-  Logger,
-  NotFoundException,
-  OnModuleInit,
-  Optional,
-} from '@nestjs/common';
+import { Injectable, Logger, NotFoundException, OnModuleInit, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import BigNumber from 'bignumber.js';
 import { AccountService } from 'src/api/account/account.service';
@@ -12,30 +6,14 @@ import { BinanceRestService } from 'src/api/market/binance-rest.service';
 import { CandleAggregatorService } from 'src/api/market/candle-aggregator.service';
 import { MarketTick } from 'src/api/market/market.interface';
 import { OrderRabbitmqService } from 'src/api/order/order-rabbitmq.service';
-import {
-  OrderDomainEvent,
-  TradeDomainEvent,
-} from 'src/api/order/order.interface';
-import {
-  ExecutionModeEnum,
-  OrderSideEnum,
-  OrderStatusEnum,
-  OrderTypeEnum,
-} from 'src/constant/trading.enum';
+import { OrderDomainEvent, TradeDomainEvent } from 'src/api/order/order.interface';
+import { ExecutionModeEnum, OrderSideEnum, OrderStatusEnum, OrderTypeEnum } from 'src/constant/trading.enum';
 import { Order } from 'src/entities/order.entity';
 import { Trade } from 'src/entities/trade.entity';
 import { DataSource, EntityManager, Repository } from 'typeorm';
-import {
-  MatchFill,
-  OrderBookDepth,
-  OrderBookEntry,
-  OrderBookSource,
-} from './matching.interface';
+import { MatchFill, OrderBookDepth, OrderBookEntry, OrderBookSource } from './matching.interface';
 import { OrderBook } from './orderbook';
-import {
-  formatInternalOrderBookDepth,
-  mergeOrderBookDepth,
-} from './orderbook-merger';
+import { formatInternalOrderBookDepth, mergeOrderBookDepth } from './orderbook-merger';
 
 @Injectable()
 export class MatchingService implements OnModuleInit {
@@ -92,9 +70,7 @@ export class MatchingService implements OnModuleInit {
     const upper = symbol.toUpperCase();
     return (
       this.candleAggregator.getSymbolInfo?.(upper) ??
-      this.candleAggregator
-        .getSupportedSymbols()
-        .find((s) => s.symbol === upper)
+      this.candleAggregator.getSupportedSymbols().find((s) => s.symbol === upper)
     );
   }
 
@@ -124,10 +100,7 @@ export class MatchingService implements OnModuleInit {
   async restoreRestingOrdersFromDb(): Promise<number> {
     try {
       const activeOrders = await this.orderRepo.find({
-        where: [
-          { status: OrderStatusEnum.PENDING },
-          { status: OrderStatusEnum.PARTIALLY_FILLED },
-        ],
+        where: [{ status: OrderStatusEnum.PENDING }, { status: OrderStatusEnum.PARTIALLY_FILLED }],
         order: { createdAt: 'ASC' },
       });
 
@@ -140,9 +113,7 @@ export class MatchingService implements OnModuleInit {
         const ob = this.getOrCreateOrderBook(ord.symbol);
         if (!ob) continue;
 
-        const unfilled = new BigNumber(ord.quantity)
-          .minus(new BigNumber(ord.filledQuantity))
-          .toFixed(8);
+        const unfilled = new BigNumber(ord.quantity).minus(new BigNumber(ord.filledQuantity)).toFixed(8);
 
         if (new BigNumber(unfilled).isGreaterThan(0)) {
           ob.addOrder({
@@ -176,15 +147,9 @@ export class MatchingService implements OnModuleInit {
   /**
    * Xử lý sự kiện Domain Event nhận được từ RabbitMQ ('order.pending', 'order.cancelled')
    */
-  private async handleOrderDomainEvent(
-    routingKey: string,
-    event: OrderDomainEvent,
-  ): Promise<void> {
+  private async handleOrderDomainEvent(routingKey: string, event: OrderDomainEvent): Promise<void> {
     // GUARD SẮT LỚP 1: Mọi lệnh BINANCE_TESTNET / BINANCE_LIVE tuyệt đối KHÔNG đi qua Matching Engine nội bộ
-    if (
-      event.executionMode &&
-      event.executionMode !== ExecutionModeEnum.PAPER
-    ) {
+    if (event.executionMode && event.executionMode !== ExecutionModeEnum.PAPER) {
       return;
     }
 
@@ -192,9 +157,7 @@ export class MatchingService implements OnModuleInit {
       const ob = this.orderbooks.get(event.symbol);
       if (ob) {
         ob.removeOrder(event.orderId);
-        this.logger.log(
-          `Removed cancelled order #${event.orderId} from in-memory orderbook [${event.symbol}]`,
-        );
+        this.logger.log(`Removed cancelled order #${event.orderId} from in-memory orderbook [${event.symbol}]`);
       }
       return;
     }
@@ -210,10 +173,7 @@ export class MatchingService implements OnModuleInit {
       }
 
       // GUARD SẮT LỚP 2: Kiểm tra trực tiếp cột execution_mode trong DB trước khi đưa vào OrderBook
-      if (
-        order.executionMode &&
-        order.executionMode !== ExecutionModeEnum.PAPER
-      ) {
+      if (order.executionMode && order.executionMode !== ExecutionModeEnum.PAPER) {
         return;
       }
 
@@ -227,14 +187,10 @@ export class MatchingService implements OnModuleInit {
   async processIncomingOrder(order: Order): Promise<Trade[]> {
     const ob = this.getOrCreateOrderBook(order.symbol);
     if (!ob) {
-      throw new NotFoundException(
-        `Orderbook cho cặp ${order.symbol} không tồn tại`,
-      );
+      throw new NotFoundException(`Orderbook cho cặp ${order.symbol} không tồn tại`);
     }
 
-    const unfilledQty = new BigNumber(order.quantity)
-      .minus(new BigNumber(order.filledQuantity))
-      .toFixed(8);
+    const unfilledQty = new BigNumber(order.quantity).minus(new BigNumber(order.filledQuantity)).toFixed(8);
 
     if (new BigNumber(unfilledQty).isLessThanOrEqualTo(0)) {
       return [];
@@ -293,9 +249,7 @@ export class MatchingService implements OnModuleInit {
         const trade = await this.settleFill(fill);
         executedTrades.push(trade);
       } catch (err) {
-        this.logger.error(
-          `Error settling tick fill for order #${fill.takerOrderId}: ${(err as Error).message}`,
-        );
+        this.logger.error(`Error settling tick fill for order #${fill.takerOrderId}: ${(err as Error).message}`);
       }
     }
 
@@ -319,23 +273,11 @@ export class MatchingService implements OnModuleInit {
 
     await this.dataSource.transaction(async (manager: EntityManager) => {
       // 1. Xác định Buyer Order ID và Seller Order ID
-      const buyOrderId =
-        fill.takerSide === OrderSideEnum.BUY
-          ? fill.takerOrderId
-          : fill.makerOrderId;
-      const sellOrderId =
-        fill.takerSide === OrderSideEnum.SELL
-          ? fill.takerOrderId
-          : fill.makerOrderId;
+      const buyOrderId = fill.takerSide === OrderSideEnum.BUY ? fill.takerOrderId : fill.makerOrderId;
+      const sellOrderId = fill.takerSide === OrderSideEnum.SELL ? fill.takerOrderId : fill.makerOrderId;
 
-      const buyerId =
-        fill.takerSide === OrderSideEnum.BUY
-          ? fill.takerUserId
-          : fill.makerUserId;
-      const sellerId =
-        fill.takerSide === OrderSideEnum.SELL
-          ? fill.takerUserId
-          : fill.makerUserId;
+      const buyerId = fill.takerSide === OrderSideEnum.BUY ? fill.takerUserId : fill.makerUserId;
+      const sellerId = fill.takerSide === OrderSideEnum.SELL ? fill.takerUserId : fill.makerUserId;
 
       // 2. Tạo bản ghi Trade
       const newTrade = manager.create(Trade, {
@@ -385,24 +327,12 @@ export class MatchingService implements OnModuleInit {
 
       // 5. Cập nhật Maker Order trong DB (nếu có Maker)
       if (fill.makerOrderId) {
-        await this.updateOrderAfterFill(
-          fill.makerOrderId,
-          fill.quantity,
-          fill.price,
-          fill.quoteAmount,
-          manager,
-        );
+        await this.updateOrderAfterFill(fill.makerOrderId, fill.quantity, fill.price, fill.quoteAmount, manager);
       }
 
       // 6. Cập nhật Taker Order trong DB
       if (fill.takerOrderId && fill.takerOrderId !== fill.makerOrderId) {
-        await this.updateOrderAfterFill(
-          fill.takerOrderId,
-          fill.quantity,
-          fill.price,
-          fill.quoteAmount,
-          manager,
-        );
+        await this.updateOrderAfterFill(fill.takerOrderId, fill.quantity, fill.price, fill.quoteAmount, manager);
       }
     });
 
@@ -460,9 +390,7 @@ export class MatchingService implements OnModuleInit {
       // Nếu là BUY limit mà khớp với giá Maker rẻ hơn hoặc tick rẻ hơn (Price Improvement):
       // Hoàn trả phần tiền ký quỹ thặng dư còn dư về available balance của User!
       const lockedRemainsBN = new BigNumber(order.lockedAmount).minus(
-        order.side === OrderSideEnum.BUY
-          ? new BigNumber(quoteAmountStr)
-          : fillQtyBN,
+        order.side === OrderSideEnum.BUY ? new BigNumber(quoteAmountStr) : fillQtyBN,
       );
 
       if (lockedRemainsBN.isGreaterThan(0)) {
@@ -479,15 +407,9 @@ export class MatchingService implements OnModuleInit {
       order.lockedAmount = '0.00000000';
     } else {
       order.status = OrderStatusEnum.PARTIALLY_FILLED;
-      const deductLockedBN =
-        order.side === OrderSideEnum.BUY
-          ? new BigNumber(quoteAmountStr)
-          : fillQtyBN;
+      const deductLockedBN = order.side === OrderSideEnum.BUY ? new BigNumber(quoteAmountStr) : fillQtyBN;
 
-      const newLockedBN = BigNumber.maximum(
-        0,
-        new BigNumber(order.lockedAmount).minus(deductLockedBN),
-      );
+      const newLockedBN = BigNumber.maximum(0, new BigNumber(order.lockedAmount).minus(deductLockedBN));
       order.lockedAmount = newLockedBN.toFixed(8);
     }
 
@@ -497,10 +419,7 @@ export class MatchingService implements OnModuleInit {
   /**
    * Cập nhật trạng thái Taker order sau khi khớp toàn bộ lượt trong phiên
    */
-  private async updateTakerOrderStatus(
-    orderId: number,
-    unfilledQtyStr: string,
-  ): Promise<void> {
+  private async updateTakerOrderStatus(orderId: number, unfilledQtyStr: string): Promise<void> {
     const isUnfilledZero = new BigNumber(unfilledQtyStr).isLessThanOrEqualTo(0);
     if (!isUnfilledZero) return;
 
@@ -516,11 +435,7 @@ export class MatchingService implements OnModuleInit {
   /**
    * Lấy L2 Orderbook Depth đồng bộ từ RAM (`merged` mặc định hoặc `internal`)
    */
-  getOrderBookDepth(
-    symbol: string,
-    limit = 20,
-    source: OrderBookSource = 'merged',
-  ): OrderBookDepth {
+  getOrderBookDepth(symbol: string, limit = 20, source: OrderBookSource = 'merged'): OrderBookDepth {
     const ob = this.getOrCreateOrderBook(symbol);
     if (!ob) {
       throw new NotFoundException(`Symbol ${symbol} không được hỗ trợ`);
@@ -554,8 +469,7 @@ export class MatchingService implements OnModuleInit {
 
     const upper = symbol.trim().toUpperCase();
     let externalDepth = this.candleAggregator.getExternalDepth?.(upper) ?? null;
-    const isStale =
-      !externalDepth || Date.now() - externalDepth.timestamp > this.EXTERNAL_DEPTH_TTL_MS;
+    const isStale = !externalDepth || Date.now() - externalDepth.timestamp > this.EXTERNAL_DEPTH_TTL_MS;
 
     if (isStale && this.binanceRest) {
       const pending = this.inFlightDepthFetches.get(upper);
@@ -565,17 +479,10 @@ export class MatchingService implements OnModuleInit {
         const fetchTask = this.binanceRest
           .fetchOrderBookDepth(upper, Math.max(limit, 20))
           .then((snap) => {
-            this.candleAggregator.updateExternalDepth?.(
-              snap.symbol,
-              snap.bids,
-              snap.asks,
-              snap.timestamp,
-            );
+            this.candleAggregator.updateExternalDepth?.(snap.symbol, snap.bids, snap.asks, snap.timestamp);
           })
           .catch((err) => {
-            this.logger.warn(
-              `On-demand Binance L2 depth fetch failed for ${upper}: ${(err as Error).message}`,
-            );
+            this.logger.warn(`On-demand Binance L2 depth fetch failed for ${upper}: ${(err as Error).message}`);
           })
           .finally(() => {
             this.inFlightDepthFetches.delete(upper);

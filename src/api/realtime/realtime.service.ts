@@ -46,10 +46,7 @@ export class RealtimeService {
   async publish(channel: string, data: unknown): Promise<boolean> {
     try {
       const payload: CentrifugoPublishRequest = { channel, data };
-      const res = await this.axiosClient.post<CentrifugoPublishResponse>(
-        '/publish',
-        payload,
-      );
+      const res = await this.axiosClient.post<CentrifugoPublishResponse>('/publish', payload);
 
       if (res.data?.error) {
         this.totalErrors += 1;
@@ -64,9 +61,7 @@ export class RealtimeService {
       return true;
     } catch (err) {
       this.totalErrors += 1;
-      this.logger.warn(
-        `Failed to publish to Centrifugo channel [${channel}]: ${(err as Error).message}`,
-      );
+      this.logger.warn(`Failed to publish to Centrifugo channel [${channel}]: ${(err as Error).message}`);
       return false;
     }
   }
@@ -79,16 +74,11 @@ export class RealtimeService {
 
     try {
       const payload: CentrifugoBroadcastRequest = { channels, data };
-      const res = await this.axiosClient.post<CentrifugoPublishResponse>(
-        '/broadcast',
-        payload,
-      );
+      const res = await this.axiosClient.post<CentrifugoPublishResponse>('/broadcast', payload);
 
       if (res.data?.error) {
         this.totalErrors += 1;
-        this.logger.warn(
-          `Centrifugo broadcast error on [${channels.join(', ')}]: ${res.data.error.message}`,
-        );
+        this.logger.warn(`Centrifugo broadcast error on [${channels.join(', ')}]: ${res.data.error.message}`);
         return false;
       }
 
@@ -97,9 +87,7 @@ export class RealtimeService {
       return true;
     } catch (err) {
       this.totalErrors += 1;
-      this.logger.warn(
-        `Failed to broadcast to Centrifugo: ${(err as Error).message}`,
-      );
+      this.logger.warn(`Failed to broadcast to Centrifugo: ${(err as Error).message}`);
       return false;
     }
   }
@@ -107,10 +95,7 @@ export class RealtimeService {
   /**
    * Sinh JWT Connection Token HMAC-SHA256 để client Next.js kết nối vào Centrifugo WebSocket
    */
-  generateConnectionToken(
-    userId: number | string,
-    expireSeconds = 86400,
-  ): CentrifugoTokenResponse {
+  generateConnectionToken(userId: number | string, expireSeconds = 86400): CentrifugoTokenResponse {
     const sub = String(userId);
     const exp = Math.floor(Date.now() / 1000) + expireSeconds;
 

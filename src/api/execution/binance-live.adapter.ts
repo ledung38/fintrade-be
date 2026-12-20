@@ -4,12 +4,7 @@ import BigNumber from 'bignumber.js';
 import * as crypto from 'crypto';
 import { CandleAggregatorService } from 'src/api/market/candle-aggregator.service';
 import { ENV } from 'src/config/environment';
-import {
-  ExchangeEnvironmentEnum,
-  ExecutionModeEnum,
-  OrderStatusEnum,
-  OrderTypeEnum,
-} from 'src/constant/trading.enum';
+import { ExchangeEnvironmentEnum, ExecutionModeEnum, OrderStatusEnum, OrderTypeEnum } from 'src/constant/trading.enum';
 import { Order } from 'src/entities/order.entity';
 import {
   BinanceLiveBalanceItem,
@@ -49,10 +44,7 @@ interface BinanceAccountResponseRaw {
 @Injectable()
 export class BinanceLiveExecutionAdapter implements IExecutionAdapter {
   private readonly logger = new Logger(BinanceLiveExecutionAdapter.name);
-  readonly supportedModes: ExecutionModeEnum[] = [
-    ExecutionModeEnum.BINANCE_TESTNET,
-    ExecutionModeEnum.BINANCE_LIVE,
-  ];
+  readonly supportedModes: ExecutionModeEnum[] = [ExecutionModeEnum.BINANCE_TESTNET, ExecutionModeEnum.BINANCE_LIVE];
 
   private readonly RECV_WINDOW_MS = 5000;
   private readonly httpClient: AxiosInstance;
@@ -67,9 +59,7 @@ export class BinanceLiveExecutionAdapter implements IExecutionAdapter {
    * Trả về REST Base URL chuẩn theo môi trường (Testnet hoặc Production)
    */
   resolveBaseUrl(environment: ExchangeEnvironmentEnum): string {
-    return environment === ExchangeEnvironmentEnum.LIVE
-      ? ENV.BINANCE.REST_URL
-      : ENV.BINANCE.TESTNET_REST_URL;
+    return environment === ExchangeEnvironmentEnum.LIVE ? ENV.BINANCE.REST_URL : ENV.BINANCE.TESTNET_REST_URL;
   }
 
   /**
@@ -81,22 +71,14 @@ export class BinanceLiveExecutionAdapter implements IExecutionAdapter {
     if (cleaned.length > 0 && cleaned.length <= 36) {
       return cleaned;
     }
-    const digest = crypto
-      .createHash('sha256')
-      .update(idempotencyKey)
-      .digest('hex')
-      .slice(0, 30);
+    const digest = crypto.createHash('sha256').update(idempotencyKey).digest('hex').slice(0, 30);
     return `ft_${digest}`;
   }
 
   /**
    * Ký query string theo chuẩn HMAC-SHA256 của Binance Spot API
    */
-  signQueryParams(
-    params: Record<string, string | number>,
-    apiSecret: string,
-    timestamp = Date.now(),
-  ): string {
+  signQueryParams(params: Record<string, string | number>, apiSecret: string, timestamp = Date.now()): string {
     const search = new URLSearchParams();
     for (const [k, v] of Object.entries(params)) {
       search.append(k, String(v));
@@ -105,10 +87,7 @@ export class BinanceLiveExecutionAdapter implements IExecutionAdapter {
     search.append('timestamp', String(timestamp));
 
     const queryString = search.toString();
-    const signature = crypto
-      .createHmac('sha256', apiSecret)
-      .update(queryString)
-      .digest('hex');
+    const signature = crypto.createHmac('sha256', apiSecret).update(queryString).digest('hex');
 
     return `${queryString}&signature=${signature}`;
   }
@@ -148,11 +127,7 @@ export class BinanceLiveExecutionAdapter implements IExecutionAdapter {
   /**
    * Pre-Trade Risk Guard: Kiểm tra Kill Switch, trạng thái key và hạn mức lệnh tối đa (USDT)
    */
-  validatePreTradeRisk(
-    order: Order,
-    credential: DecryptedExchangeCredential,
-    referencePrice?: string,
-  ): string | null {
+  validatePreTradeRisk(order: Order, credential: DecryptedExchangeCredential, referencePrice?: string): string | null {
     if (!credential.isActive) {
       return 'API Key đang ở trạng thái tạm ngưng (inactive)';
     }
@@ -168,10 +143,7 @@ export class BinanceLiveExecutionAdapter implements IExecutionAdapter {
       return `Môi trường API Key (${credential.environment}) không khớp với chế độ lệnh (${order.executionMode})`;
     }
 
-    const effectivePrice =
-      order.type === OrderTypeEnum.LIMIT
-        ? order.price
-        : referencePrice || order.price;
+    const effectivePrice = order.type === OrderTypeEnum.LIMIT ? order.price : referencePrice || order.price;
     const priceBN = new BigNumber(effectivePrice || '0');
     const qtyBN = new BigNumber(order.quantity);
     const maxNotionalBN = new BigNumber(credential.maxOrderNotionalUsdt || '0');
@@ -187,10 +159,7 @@ export class BinanceLiveExecutionAdapter implements IExecutionAdapter {
     return null;
   }
 
-  private parseOrderResponse(
-    raw: BinanceOrderResponseRaw,
-    clientOrderId: string,
-  ): ExecutionOrderResult {
+  private parseOrderResponse(raw: BinanceOrderResponseRaw, clientOrderId: string): ExecutionOrderResult {
     const executedQtyBN = new BigNumber(raw.executedQty || '0');
     const cumQuoteBN = new BigNumber(raw.cummulativeQuoteQty || '0');
 
@@ -222,10 +191,7 @@ export class BinanceLiveExecutionAdapter implements IExecutionAdapter {
       filledQuantity: executedQtyBN.toFixed(8),
       averageFillPrice: avgFillPrice,
       fills,
-      rejectReason:
-        status === OrderStatusEnum.REJECTED
-          ? `Binance trả trạng thái ${raw.status}`
-          : null,
+      rejectReason: status === OrderStatusEnum.REJECTED ? `Binance trả trạng thái ${raw.status}` : null,
     };
   }
 
@@ -238,14 +204,10 @@ export class BinanceLiveExecutionAdapter implements IExecutionAdapter {
       const status = axiosErr.response?.status;
       const code = axiosErr.response?.data?.code;
       const msg = axiosErr.response?.data?.msg || axiosErr.message;
-      const isHttp4xx =
-        status !== undefined && status >= 400 && status < 500;
+      const isHttp4xx = status !== undefined && status >= 400 && status < 500;
       return {
         isHttp4xx,
-        message:
-          code !== undefined
-            ? `Binance [${code}]: ${msg}`
-            : `Binance HTTP ${status ?? 'ERR'}: ${msg}`,
+        message: code !== undefined ? `Binance [${code}]: ${msg}` : `Binance HTTP ${status ?? 'ERR'}: ${msg}`,
       };
     }
     return {
@@ -266,11 +228,7 @@ export class BinanceLiveExecutionAdapter implements IExecutionAdapter {
     const clientOrderId = this.toBinanceClientOrderId(order.idempotencyKey);
 
     // 1. Pre-Trade Risk Guard
-    const riskError = this.validatePreTradeRisk(
-      order,
-      credential,
-      referencePrice,
-    );
+    const riskError = this.validatePreTradeRisk(order, credential, referencePrice);
     if (riskError) {
       return {
         status: OrderStatusEnum.REJECTED,
@@ -319,13 +277,9 @@ export class BinanceLiveExecutionAdapter implements IExecutionAdapter {
     const signedQuery = this.signQueryParams(params, credential.apiSecret);
 
     try {
-      const res = await this.httpClient.post<BinanceOrderResponseRaw>(
-        `${baseUrl}/api/v3/order?${signedQuery}`,
-        null,
-        {
-          headers: { 'X-MBX-APIKEY': credential.apiKey },
-        },
-      );
+      const res = await this.httpClient.post<BinanceOrderResponseRaw>(`${baseUrl}/api/v3/order?${signedQuery}`, null, {
+        headers: { 'X-MBX-APIKEY': credential.apiKey },
+      });
 
       this.logger.log(
         `[BinanceLiveOrder] #${order.id} (${credential.environment}) ${order.side} ${normalizedQty} ${order.symbol} -> exchangeOrderId=${res.data.orderId} status=${res.data.status} filled=${res.data.executedQty}`,
@@ -336,9 +290,7 @@ export class BinanceLiveExecutionAdapter implements IExecutionAdapter {
 
       // Lỗi nghiệp vụ 4xx từ sàn (insufficient balance, LOT_SIZE, MIN_NOTIONAL...) -> REJECT sạch sẽ
       if (parsedErr.isHttp4xx) {
-        this.logger.warn(
-          `[BinanceLiveReject] Order #${order.id} (${order.symbol}): ${parsedErr.message}`,
-        );
+        this.logger.warn(`[BinanceLiveReject] Order #${order.id} (${order.symbol}): ${parsedErr.message}`);
         return {
           status: OrderStatusEnum.REJECTED,
           exchangeOrderId: null,
@@ -355,10 +307,7 @@ export class BinanceLiveExecutionAdapter implements IExecutionAdapter {
         `[BinanceLiveTimeout] Order #${order.id} network/5xx error (${parsedErr.message}), querying origClientOrderId=${clientOrderId}...`,
       );
       try {
-        return await this.queryOrder(
-          { ...order, exchangeClientOrderId: clientOrderId } as Order,
-          credential,
-        );
+        return await this.queryOrder({ ...order, exchangeClientOrderId: clientOrderId } as Order, credential);
       } catch {
         throw err;
       }
@@ -368,29 +317,19 @@ export class BinanceLiveExecutionAdapter implements IExecutionAdapter {
   /**
    * Hủy lệnh đang mở trên Binance Spot API
    */
-  async cancelOrder(
-    order: Order,
-    credential: DecryptedExchangeCredential,
-  ): Promise<ExecutionCancelResult> {
+  async cancelOrder(order: Order, credential: DecryptedExchangeCredential): Promise<ExecutionCancelResult> {
     const baseUrl = this.resolveBaseUrl(credential.environment);
-    const clientOrderId =
-      order.exchangeClientOrderId ||
-      this.toBinanceClientOrderId(order.idempotencyKey);
+    const clientOrderId = order.exchangeClientOrderId || this.toBinanceClientOrderId(order.idempotencyKey);
 
     const params: Record<string, string | number> = {
       symbol: order.symbol.toUpperCase(),
-      ...(order.exchangeOrderId
-        ? { orderId: order.exchangeOrderId }
-        : { origClientOrderId: clientOrderId }),
+      ...(order.exchangeOrderId ? { orderId: order.exchangeOrderId } : { origClientOrderId: clientOrderId }),
     };
 
     const signedQuery = this.signQueryParams(params, credential.apiSecret);
-    const res = await this.httpClient.delete<BinanceOrderResponseRaw>(
-      `${baseUrl}/api/v3/order?${signedQuery}`,
-      {
-        headers: { 'X-MBX-APIKEY': credential.apiKey },
-      },
-    );
+    const res = await this.httpClient.delete<BinanceOrderResponseRaw>(`${baseUrl}/api/v3/order?${signedQuery}`, {
+      headers: { 'X-MBX-APIKEY': credential.apiKey },
+    });
 
     return {
       status: this.mapBinanceStatus(res.data.status),
@@ -402,29 +341,19 @@ export class BinanceLiveExecutionAdapter implements IExecutionAdapter {
   /**
    * Truy vấn trạng thái thực tế của lệnh trên Binance (Reconciliation / Recovery)
    */
-  async queryOrder(
-    order: Order,
-    credential: DecryptedExchangeCredential,
-  ): Promise<ExecutionOrderResult> {
+  async queryOrder(order: Order, credential: DecryptedExchangeCredential): Promise<ExecutionOrderResult> {
     const baseUrl = this.resolveBaseUrl(credential.environment);
-    const clientOrderId =
-      order.exchangeClientOrderId ||
-      this.toBinanceClientOrderId(order.idempotencyKey);
+    const clientOrderId = order.exchangeClientOrderId || this.toBinanceClientOrderId(order.idempotencyKey);
 
     const params: Record<string, string | number> = {
       symbol: order.symbol.toUpperCase(),
-      ...(order.exchangeOrderId
-        ? { orderId: order.exchangeOrderId }
-        : { origClientOrderId: clientOrderId }),
+      ...(order.exchangeOrderId ? { orderId: order.exchangeOrderId } : { origClientOrderId: clientOrderId }),
     };
 
     const signedQuery = this.signQueryParams(params, credential.apiSecret);
-    const res = await this.httpClient.get<BinanceOrderResponseRaw>(
-      `${baseUrl}/api/v3/order?${signedQuery}`,
-      {
-        headers: { 'X-MBX-APIKEY': credential.apiKey },
-      },
-    );
+    const res = await this.httpClient.get<BinanceOrderResponseRaw>(`${baseUrl}/api/v3/order?${signedQuery}`, {
+      headers: { 'X-MBX-APIKEY': credential.apiKey },
+    });
 
     return this.parseOrderResponse(res.data, clientOrderId);
   }
@@ -432,9 +361,7 @@ export class BinanceLiveExecutionAdapter implements IExecutionAdapter {
   /**
    * Xác minh API Key & đọc số dư Spot thật từ Binance GET /api/v3/account
    */
-  async verifyAccountAndBalances(
-    credential: DecryptedExchangeCredential,
-  ): Promise<{
+  async verifyAccountAndBalances(credential: DecryptedExchangeCredential): Promise<{
     canTrade: boolean;
     accountType: string;
     balances: BinanceLiveBalanceItem[];
@@ -442,12 +369,9 @@ export class BinanceLiveExecutionAdapter implements IExecutionAdapter {
     const baseUrl = this.resolveBaseUrl(credential.environment);
     const signedQuery = this.signQueryParams({}, credential.apiSecret);
 
-    const res = await this.httpClient.get<BinanceAccountResponseRaw>(
-      `${baseUrl}/api/v3/account?${signedQuery}`,
-      {
-        headers: { 'X-MBX-APIKEY': credential.apiKey },
-      },
-    );
+    const res = await this.httpClient.get<BinanceAccountResponseRaw>(`${baseUrl}/api/v3/account?${signedQuery}`, {
+      headers: { 'X-MBX-APIKEY': credential.apiKey },
+    });
 
     const balances: BinanceLiveBalanceItem[] = [];
     for (const b of res.data?.balances || []) {

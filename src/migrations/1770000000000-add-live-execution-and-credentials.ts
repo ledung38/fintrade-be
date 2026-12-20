@@ -1,8 +1,6 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class AddLiveExecutionAndCredentials1770000000000
-  implements MigrationInterface
-{
+export class AddLiveExecutionAndCredentials1770000000000 implements MigrationInterface {
   name = 'AddLiveExecutionAndCredentials1770000000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {

@@ -27,12 +27,7 @@ describe('BinanceIngestionService (@trade & @kline_<interval> Combined Stream)',
       sendCandle: jest.fn().mockResolvedValue(undefined),
     };
 
-    service = new BinanceIngestionService(
-      mockAggregator,
-      mockStore,
-      mockBackfill,
-      mockKafka,
-    );
+    service = new BinanceIngestionService(mockAggregator, mockStore, mockBackfill, mockKafka);
   });
 
   it('should subscribe to !miniTicker@arr, @trade, and all configured @kline intervals for each symbol', () => {
@@ -73,13 +68,7 @@ describe('BinanceIngestionService (@trade & @kline_<interval> Combined Stream)',
     service.handleMessage(Buffer.from(msg));
 
     expect(mockAggregator.updateReferencePrice).toHaveBeenCalledTimes(1);
-    expect(mockAggregator.updateReferencePrice).toHaveBeenCalledWith(
-      'ZECUSDT',
-      '48.25',
-      ts,
-      'mini_ticker',
-      '12345',
-    );
+    expect(mockAggregator.updateReferencePrice).toHaveBeenCalledWith('ZECUSDT', '48.25', ts, 'mini_ticker', '12345');
     expect(service.getStatus().totalMiniTickerBatchesReceived).toBe(1);
   });
 
@@ -149,6 +138,9 @@ describe('BinanceIngestionService (@trade & @kline_<interval> Combined Stream)',
           l: '64950.00',
           c: '65180.00',
           v: '55.00',
+          q: '3584900.00',
+          V: '33.00',
+          Q: '2150940.00',
           n: 300,
           x: true,
         },
@@ -162,6 +154,9 @@ describe('BinanceIngestionService (@trade & @kline_<interval> Combined Stream)',
         symbol: 'BTCUSDT',
         interval: '5m',
         close: '65180.00',
+        quoteVolume: '3584900.00',
+        takerBuyVolume: '33.00',
+        takerBuyQuoteVolume: '2150940.00',
         isClosed: true,
       }),
     );

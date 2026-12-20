@@ -57,6 +57,9 @@ describe('BinanceRestService (Historical Klines Client)', () => {
     expect(candles[0].symbol).toBe('BTCUSDT');
     expect(candles[0].interval).toBe('5m');
     expect(candles[0].close).toBe('65200.00');
+    expect(candles[0].quoteVolume).toBe('7800000');
+    expect(candles[0].takerBuyVolume).toBe('60');
+    expect(candles[0].takerBuyQuoteVolume).toBe('3900000');
     expect(candles[0].isClosed).toBe(true);
     expect(service.getLastUsedWeight1m()).toBe(42);
   });
@@ -69,27 +72,12 @@ describe('BinanceRestService (Historical Klines Client)', () => {
         headers: { 'retry-after': '1' },
       },
     };
-    const closedRow = [
-      now - 600_000,
-      '65000',
-      '65100',
-      '64900',
-      '65050',
-      '10',
-      now - 300_001,
-      '0',
-      20,
-      '0',
-      '0',
-      '0',
-    ];
+    const closedRow = [now - 600_000, '65000', '65100', '64900', '65050', '10', now - 300_001, '0', 20, '0', '0', '0'];
 
-    mockHttpGet
-      .mockRejectedValueOnce(rateLimitError)
-      .mockResolvedValueOnce({
-        data: [closedRow],
-        headers: { 'x-mbx-used-weight-1m': '10' },
-      });
+    mockHttpGet.mockRejectedValueOnce(rateLimitError).mockResolvedValueOnce({
+      data: [closedRow],
+      headers: { 'x-mbx-used-weight-1m': '10' },
+    });
 
     const candles = await service.fetchKlines({
       symbol: 'BTCUSDT',
@@ -125,12 +113,7 @@ describe('BinanceRestService (Historical Klines Client)', () => {
       .mockResolvedValueOnce({ data: makeBatch(0, 1000), headers: {} })
       .mockResolvedValueOnce({ data: makeBatch(1000, 250), headers: {} });
 
-    const all = await service.fetchKlinesRange(
-      'BTCUSDT',
-      '5m',
-      baseOpen,
-      baseOpen + 1300 * step,
-    );
+    const all = await service.fetchKlinesRange('BTCUSDT', '5m', baseOpen, baseOpen + 1300 * step);
 
     expect(mockHttpGet).toHaveBeenCalledTimes(2);
     expect(all).toHaveLength(1250);

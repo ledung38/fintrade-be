@@ -2,9 +2,7 @@ import { EntityNameConst } from 'src/constant/entity-name';
 import { MigrationConst } from 'src/constant/migration';
 import { MigrationInterface, QueryRunner, Table } from 'typeorm';
 
-export class CreateMarketCandleAndAlphaBot1750000000000
-  implements MigrationInterface
-{
+export class CreateMarketCandleAndAlphaBot1750000000000 implements MigrationInterface {
   private marketCandleTable = new Table({
     name: EntityNameConst.MARKET_CANDLE,
     columns: [

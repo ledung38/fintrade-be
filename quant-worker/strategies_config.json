@@ -9,6 +9,7 @@
       "maxWeight": 0.4,
       "barrierTimeoutSec": 3.0,
       "minBarsRequired": 30,
+      "requiresDerivatives": false,
       "components": [
         {
           "id": "momentum_fast",
@@ -37,6 +38,7 @@
       "maxWeight": 0.4,
       "barrierTimeoutSec": 5.0,
       "minBarsRequired": 210,
+      "requiresDerivatives": false,
       "components": [
         {
           "id": "alpha6_m13",

@@ -19,8 +19,7 @@ export class CreateExchangeCredentialDto {
   @IsSwaggerEnum({
     enum: ExchangeEnvironmentEnum,
     default: ExchangeEnvironmentEnum.TESTNET,
-    description:
-      'Môi trường sàn: TESTNET (testnet.binance.vision) hoặc LIVE (api.binance.com - tiền thật)',
+    description: 'Môi trường sàn: TESTNET (testnet.binance.vision) hoặc LIVE (api.binance.com - tiền thật)',
   })
   environment: ExchangeEnvironmentEnum;
 
@@ -33,8 +32,7 @@ export class CreateExchangeCredentialDto {
 
   @IsSwaggerString({
     default: 'your-binance-api-secret',
-    description:
-      'Binance API Secret (sẽ được mã hóa AES-256-GCM và không bao giờ trả lại qua API)',
+    description: 'Binance API Secret (sẽ được mã hóa AES-256-GCM và không bao giờ trả lại qua API)',
   })
   @IsNotEmpty()
   apiSecret: string;
@@ -42,8 +40,7 @@ export class CreateExchangeCredentialDto {
   @IsSwaggerFinancialDecimal(
     {
       default: '1000.00000000',
-      description:
-        'Hạn mức tối đa mỗi lệnh theo USDT (Pre-Trade Risk Guard)',
+      description: 'Hạn mức tối đa mỗi lệnh theo USDT (Pre-Trade Risk Guard)',
     },
     false,
   )
@@ -76,8 +73,7 @@ export class UpdateCredentialRiskDto {
   @IsSwaggerBoolean(
     {
       default: false,
-      description:
-        'Bật/tắt Emergency Kill Switch (khi true: chặn 100% lệnh mới gửi ra sàn)',
+      description: 'Bật/tắt Emergency Kill Switch (khi true: chặn 100% lệnh mới gửi ra sàn)',
     },
     false,
   )

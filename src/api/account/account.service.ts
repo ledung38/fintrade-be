@@ -1,21 +1,9 @@
-import {
-  BadRequestException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import BigNumber from 'bignumber.js';
-import {
-  BalanceTypeEnum,
-  CurrencyEnum,
-  LedgerDirectionEnum,
-  LedgerReferenceTypeEnum,
-} from 'src/constant/trading.enum';
+import { BalanceTypeEnum, CurrencyEnum, LedgerDirectionEnum, LedgerReferenceTypeEnum } from 'src/constant/trading.enum';
 import { AuditAccountResponse } from 'src/dto/account-dto/audit-account.dto';
 import { DepositFaucetDto } from 'src/dto/account-dto/deposit-faucet.dto';
-import {
-  AccountBalanceItemResponse,
-  GetBalancesResponse,
-} from 'src/dto/account-dto/get-balances.dto';
+import { AccountBalanceItemResponse, GetBalancesResponse } from 'src/dto/account-dto/get-balances.dto';
 import { GetLedgerDto } from 'src/dto/account-dto/get-ledger.dto';
 import { PageDto, PageMetaDto } from 'src/dto/paginate.dto';
 import { Account } from 'src/entities/account.entity';
@@ -48,11 +36,7 @@ export class AccountService {
    * Lấy hoặc tự động khởi tạo ví tài sản (0.00000000) an toàn dưới concurrency.
    * Sử dụng INSERT ... ON CONFLICT DO NOTHING (orIgnore) tránh race condition làm abort PG transaction.
    */
-  async getOrCreateAccount(
-    userId: number,
-    currency: string,
-    manager: EntityManager,
-  ): Promise<Account> {
+  async getOrCreateAccount(userId: number, currency: string, manager: EntityManager): Promise<Account> {
     const normalizedCurrency = this.normalizeCurrency(currency);
 
     let account = await manager.findOne(Account, {
@@ -110,9 +94,7 @@ export class AccountService {
     });
 
     const balances: AccountBalanceItemResponse[] = accounts.map((acc) => {
-      const total = new BigNumber(acc.availableBalance)
-        .plus(acc.lockedBalance)
-        .toFixed(8);
+      const total = new BigNumber(acc.availableBalance).plus(acc.lockedBalance).toFixed(8);
 
       return {
         id: acc.id,
@@ -131,10 +113,7 @@ export class AccountService {
    * Nạp tiền trải nghiệm sandbox (Faucet / Deposit)
    * Sử dụng Pessimistic Lock (SELECT FOR UPDATE) để chống Race Condition
    */
-  async faucet(
-    userId: number,
-    dto: DepositFaucetDto,
-  ): Promise<{ account: Account; ledgerEntry: LedgerEntry }> {
+  async faucet(userId: number, dto: DepositFaucetDto): Promise<{ account: Account; ledgerEntry: LedgerEntry }> {
     const currency = this.normalizeCurrency(dto.currency);
     const depositAmount = new BigNumber(dto.amount);
     if (!depositAmount.isGreaterThan(0)) {
@@ -162,9 +141,7 @@ export class AccountService {
       }
 
       // 3. Tính toán số dư mới bằng BigNumber (chống lỗi IEEE 754 float)
-      const newAvailable = new BigNumber(account.availableBalance)
-        .plus(depositAmount)
-        .toFixed(8);
+      const newAvailable = new BigNumber(account.availableBalance).plus(depositAmount).toFixed(8);
 
       account.availableBalance = newAvailable;
       await manager.save(Account, account);
@@ -220,9 +197,7 @@ export class AccountService {
         .getOne();
 
       if (!account) {
-        throw new NotFoundException(
-          `Không tìm thấy tài khoản cho đồng ${normalizedCurrency}`,
-        );
+        throw new NotFoundException(`Không tìm thấy tài khoản cho đồng ${normalizedCurrency}`);
       }
 
       const currentAvailable = new BigNumber(account.availableBalance);
@@ -234,9 +209,7 @@ export class AccountService {
 
       // 2. Chuyển tiền giữa 2 trạng thái
       const newAvailable = currentAvailable.minus(lockAmount).toFixed(8);
-      const newLocked = new BigNumber(account.lockedBalance)
-        .plus(lockAmount)
-        .toFixed(8);
+      const newLocked = new BigNumber(account.lockedBalance).plus(lockAmount).toFixed(8);
 
       account.availableBalance = newAvailable;
       account.lockedBalance = newLocked;
@@ -310,9 +283,7 @@ export class AccountService {
         .getOne();
 
       if (!account) {
-        throw new NotFoundException(
-          `Không tìm thấy tài khoản cho đồng ${normalizedCurrency}`,
-        );
+        throw new NotFoundException(`Không tìm thấy tài khoản cho đồng ${normalizedCurrency}`);
       }
 
       const currentLocked = new BigNumber(account.lockedBalance);
@@ -323,9 +294,7 @@ export class AccountService {
       }
 
       const newLocked = currentLocked.minus(unlockAmount).toFixed(8);
-      const newAvailable = new BigNumber(account.availableBalance)
-        .plus(unlockAmount)
-        .toFixed(8);
+      const newAvailable = new BigNumber(account.availableBalance).plus(unlockAmount).toFixed(8);
 
       account.lockedBalance = newLocked;
       account.availableBalance = newAvailable;
@@ -399,14 +368,10 @@ export class AccountService {
         .getOne();
 
       if (!spendAccount) {
-        throw new NotFoundException(
-          `Không tìm thấy tài khoản chi trả ${normalizedSpend}`,
-        );
+        throw new NotFoundException(`Không tìm thấy tài khoản chi trả ${normalizedSpend}`);
       }
 
-      const newSpendLocked = new BigNumber(spendAccount.lockedBalance)
-        .minus(spendBN)
-        .toFixed(8);
+      const newSpendLocked = new BigNumber(spendAccount.lockedBalance).minus(spendBN).toFixed(8);
 
       spendAccount.lockedBalance = newSpendLocked;
       await manager.save(Account, spendAccount);
@@ -424,11 +389,7 @@ export class AccountService {
       });
 
       // 2. Cộng tiền nhận được vào available (receiveCurrency) - tự mở ví nếu là coin mới
-      const receiveAccount = await this.getOrCreateAccount(
-        userId,
-        normalizedReceive,
-        manager,
-      );
+      const receiveAccount = await this.getOrCreateAccount(userId, normalizedReceive, manager);
 
       const lockedReceiveAccount = await manager
         .createQueryBuilder(Account, 'acc')
@@ -436,11 +397,7 @@ export class AccountService {
         .where('acc.id = :id', { id: receiveAccount.id })
         .getOne();
 
-      const newReceiveAvailable = new BigNumber(
-        lockedReceiveAccount.availableBalance,
-      )
-        .plus(receiveBN)
-        .toFixed(8);
+      const newReceiveAvailable = new BigNumber(lockedReceiveAccount.availableBalance).plus(receiveBN).toFixed(8);
 
       lockedReceiveAccount.availableBalance = newReceiveAvailable;
       await manager.save(Account, lockedReceiveAccount);
@@ -471,10 +428,7 @@ export class AccountService {
    * Tính toán kiểm toán toàn vẹn sổ cái (Self-Audit Algorithm)
    * Chứng minh tính nhất quán số dư 100% không lệch xu nào
    */
-  async auditAccount(
-    userId: number,
-    currency: string,
-  ): Promise<AuditAccountResponse> {
+  async auditAccount(userId: number, currency: string): Promise<AuditAccountResponse> {
     const normalizedCurrency = this.normalizeCurrency(currency);
     const account = await this.dataSource.getRepository(Account).findOne({
       where: { userId, currency: normalizedCurrency },
@@ -548,10 +502,7 @@ export class AccountService {
   /**
    * Lấy lịch sử sổ cái (Ledger Entries) phân trang
    */
-  async getLedgerHistory(
-    userId: number,
-    query: GetLedgerDto,
-  ): Promise<PageDto<LedgerEntry>> {
+  async getLedgerHistory(userId: number, query: GetLedgerDto): Promise<PageDto<LedgerEntry>> {
     const qb = this.dataSource
       .getRepository(LedgerEntry)
       .createQueryBuilder('le')
@@ -587,4 +538,3 @@ export class AccountService {
     return new PageDto(data, pageMeta);
   }
 }
-

@@ -1,11 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import axios, { AxiosError, AxiosInstance } from 'axios';
 import { ENV } from 'src/config/environment';
-import {
-  Candlestick,
-  KlineInterval,
-  KLINE_INTERVAL_MS,
-} from './market.interface';
+import { Candlestick, KlineInterval, KLINE_INTERVAL_MS } from './market.interface';
 
 export interface FetchKlinesParams {
   symbol: string;
@@ -115,6 +111,8 @@ export class BinanceRestService {
         close: String(item[4]),
         volume: String(item[5]),
         quoteVolume: String(item[7] ?? '0'),
+        takerBuyVolume: String(item[9] ?? '0'),
+        takerBuyQuoteVolume: String(item[10] ?? '0'),
         tradesCount: Number(item[8] || 0),
         isClosed,
       });
@@ -145,20 +143,13 @@ export class BinanceRestService {
     for (let attempt = 0; attempt <= this.MAX_RETRIES; attempt++) {
       try {
         if (this.lastUsedWeight1m >= this.WEIGHT_SOFT_LIMIT) {
-          this.logger.warn(
-            `Binance REST weight near limit (${this.lastUsedWeight1m}/6000). Throttling 1000ms...`,
-          );
+          this.logger.warn(`Binance REST weight near limit (${this.lastUsedWeight1m}/6000). Throttling 1000ms...`);
           await this.sleep(1000);
         }
 
-        const response = await this.http.get<BinanceRawKline[]>(
-          '/api/v3/klines',
-          { params: query },
-        );
+        const response = await this.http.get<BinanceRawKline[]>('/api/v3/klines', { params: query });
 
-        const weightHeader =
-          response.headers?.['x-mbx-used-weight-1m'] ||
-          response.headers?.['X-MBX-USED-WEIGHT-1M'];
+        const weightHeader = response.headers?.['x-mbx-used-weight-1m'] || response.headers?.['X-MBX-USED-WEIGHT-1M'];
         if (weightHeader !== undefined) {
           const parsedWeight = Number(weightHeader);
           if (!Number.isNaN(parsedWeight)) {
@@ -166,13 +157,7 @@ export class BinanceRestService {
           }
         }
 
-        return this.parseRawKlines(
-          params.symbol,
-          params.interval,
-          response.data || [],
-          Date.now(),
-          closedOnly,
-        );
+        return this.parseRawKlines(params.symbol, params.interval, response.data || [], Date.now(), closedOnly);
       } catch (err) {
         const axiosErr = err as AxiosError;
         const status = axiosErr.response?.status;
@@ -181,10 +166,7 @@ export class BinanceRestService {
         if (isRateLimited && attempt < this.MAX_RETRIES) {
           const retryAfterHeader = axiosErr.response?.headers?.['retry-after'];
           const retryAfterSec = retryAfterHeader ? Number(retryAfterHeader) : 0;
-          const waitMs =
-            retryAfterSec > 0
-              ? retryAfterSec * 1000
-              : Math.min(1000 * Math.pow(2, attempt + 1), 15000);
+          const waitMs = retryAfterSec > 0 ? retryAfterSec * 1000 : Math.min(1000 * Math.pow(2, attempt + 1), 15000);
 
           this.logger.warn(
             `Binance REST rate-limited (HTTP ${status}) for ${params.symbol} ${params.interval}. Backing off ${waitMs}ms (attempt ${attempt + 1}/${this.MAX_RETRIES})`,
@@ -245,10 +227,9 @@ export class BinanceRestService {
    * Lấy danh sách toàn bộ cặp giao dịch Spot từ Binance GET /api/v3/exchangeInfo
    */
   async fetchExchangeInfo(): Promise<BinanceExchangeSymbolRaw[]> {
-    const response = await this.http.get<{ symbols?: BinanceExchangeSymbolRaw[] }>(
-      '/api/v3/exchangeInfo',
-      { params: { permissions: 'SPOT' } },
-    );
+    const response = await this.http.get<{ symbols?: BinanceExchangeSymbolRaw[] }>('/api/v3/exchangeInfo', {
+      params: { permissions: 'SPOT' },
+    });
     this.recordUsedWeight(response.headers);
     return response.data?.symbols || [];
   }
@@ -257,9 +238,7 @@ export class BinanceRestService {
    * Lấy thống kê 24h (lastPrice, quoteVolume) toàn sàn bằng 1 request GET /api/v3/ticker/24hr
    */
   async fetch24hrTickers(): Promise<Binance24hrTickerRaw[]> {
-    const response = await this.http.get<Binance24hrTickerRaw[]>(
-      '/api/v3/ticker/24hr',
-    );
+    const response = await this.http.get<Binance24hrTickerRaw[]>('/api/v3/ticker/24hr');
     this.recordUsedWeight(response.headers);
     return response.data || [];
   }
@@ -302,8 +281,7 @@ export class BinanceRestService {
   }
 
   private recordUsedWeight(headers?: Record<string, unknown>): void {
-    const weightHeader =
-      headers?.['x-mbx-used-weight-1m'] || headers?.['X-MBX-USED-WEIGHT-1M'];
+    const weightHeader = headers?.['x-mbx-used-weight-1m'] || headers?.['X-MBX-USED-WEIGHT-1M'];
     if (weightHeader !== undefined) {
       const parsedWeight = Number(weightHeader);
       if (!Number.isNaN(parsedWeight)) {

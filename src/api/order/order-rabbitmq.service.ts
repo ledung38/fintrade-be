@@ -1,22 +1,7 @@
-import {
-  Injectable,
-  Logger,
-  OnModuleDestroy,
-  OnModuleInit,
-} from '@nestjs/common';
-import {
-  Channel,
-  ConfirmChannel,
-  Connection,
-  ConsumeMessage,
-  connect,
-} from 'amqplib';
+import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { Channel, ConfirmChannel, Connection, ConsumeMessage, connect } from 'amqplib';
 import { ENV } from 'src/config/environment';
-import {
-  AnyDomainEvent,
-  OrderQueueHandler,
-  OrderQueueMessage,
-} from './order.interface';
+import { AnyDomainEvent, OrderQueueHandler, OrderQueueMessage } from './order.interface';
 
 interface EventConsumerRegistration {
   queueName: string;
@@ -160,9 +145,7 @@ export class OrderRabbitmqService implements OnModuleInit, OnModuleDestroy {
       return true;
     } catch (err) {
       this.isConnected = false;
-      this.logger.warn(
-        `RabbitMQ broker unavailable at [${ENV.RABBITMQ.URI}]. Retrying in background...`,
-      );
+      this.logger.warn(`RabbitMQ broker unavailable at [${ENV.RABBITMQ.URI}]. Retrying in background...`);
       this.scheduleReconnect();
       return false;
     }
@@ -175,11 +158,7 @@ export class OrderRabbitmqService implements OnModuleInit, OnModuleDestroy {
     // Dead Letter Exchange & Queue
     await channel.assertExchange(this.dlxName, 'direct', { durable: true });
     await channel.assertQueue(ENV.RABBITMQ.ORDER_DLQ, { durable: true });
-    await channel.bindQueue(
-      ENV.RABBITMQ.ORDER_DLQ,
-      this.dlxName,
-      ENV.RABBITMQ.ORDER_DLQ,
-    );
+    await channel.bindQueue(ENV.RABBITMQ.ORDER_DLQ, this.dlxName, ENV.RABBITMQ.ORDER_DLQ);
 
     // Main Order Queue (Durable + DLX routing)
     await channel.assertQueue(ENV.RABBITMQ.ORDER_QUEUE, {
@@ -198,11 +177,7 @@ export class OrderRabbitmqService implements OnModuleInit, OnModuleDestroy {
     // Alpha Signals Queue & DLQ (cho Pha 7 Python Quant Worker -> NestJS Execution)
     await channel.assertExchange(this.signalDlxName, 'direct', { durable: true });
     await channel.assertQueue(ENV.RABBITMQ.SIGNAL_DLQ, { durable: true });
-    await channel.bindQueue(
-      ENV.RABBITMQ.SIGNAL_DLQ,
-      this.signalDlxName,
-      ENV.RABBITMQ.SIGNAL_DLQ,
-    );
+    await channel.bindQueue(ENV.RABBITMQ.SIGNAL_DLQ, this.signalDlxName, ENV.RABBITMQ.SIGNAL_DLQ);
     await channel.assertQueue(ENV.RABBITMQ.SIGNAL_QUEUE, {
       durable: true,
       arguments: {
@@ -216,11 +191,7 @@ export class OrderRabbitmqService implements OnModuleInit, OnModuleDestroy {
       durable: true,
     });
     await channel.assertQueue(ENV.RABBITMQ.REBALANCE_DLQ, { durable: true });
-    await channel.bindQueue(
-      ENV.RABBITMQ.REBALANCE_DLQ,
-      this.rebalanceDlxName,
-      ENV.RABBITMQ.REBALANCE_DLQ,
-    );
+    await channel.bindQueue(ENV.RABBITMQ.REBALANCE_DLQ, this.rebalanceDlxName, ENV.RABBITMQ.REBALANCE_DLQ);
     await channel.assertQueue(ENV.RABBITMQ.REBALANCE_QUEUE, {
       durable: true,
       arguments: {
@@ -296,9 +267,7 @@ export class OrderRabbitmqService implements OnModuleInit, OnModuleDestroy {
             channel.nack(msg, false, false);
           }
         } catch (err) {
-          this.logger.error(
-            `Unhandled error processing trading signal, routing to DLQ: ${(err as Error).message}`,
-          );
+          this.logger.error(`Unhandled error processing trading signal, routing to DLQ: ${(err as Error).message}`);
           channel.nack(msg, false, false);
         }
       },
@@ -337,9 +306,7 @@ export class OrderRabbitmqService implements OnModuleInit, OnModuleDestroy {
             this.totalDeadLettered += 1;
           }
         } catch (err) {
-          this.logger.error(
-            `Unhandled error processing order message, routing to DLQ: ${(err as Error).message}`,
-          );
+          this.logger.error(`Unhandled error processing order message, routing to DLQ: ${(err as Error).message}`);
           channel.nack(msg, false, false);
           this.totalDeadLettered += 1;
         }
@@ -381,21 +348,14 @@ export class OrderRabbitmqService implements OnModuleInit, OnModuleDestroy {
 
     try {
       const buffer = Buffer.from(JSON.stringify(event));
-      this.confirmChannel.publish(
-        ENV.RABBITMQ.EVENT_EXCHANGE,
-        event.event,
-        buffer,
-        {
-          persistent: true,
-          contentType: 'application/json',
-          timestamp: event.timestamp,
-        },
-      );
+      this.confirmChannel.publish(ENV.RABBITMQ.EVENT_EXCHANGE, event.event, buffer, {
+        persistent: true,
+        contentType: 'application/json',
+        timestamp: event.timestamp,
+      });
       await this.confirmChannel.waitForConfirms();
     } catch (err) {
-      this.logger.warn(
-        `Failed to publish domain event [${event.event}]: ${(err as Error).message}`,
-      );
+      this.logger.warn(`Failed to publish domain event [${event.event}]: ${(err as Error).message}`);
     }
   }
 
@@ -420,20 +380,14 @@ export class OrderRabbitmqService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  private async startEventConsumer(
-    registration: EventConsumerRegistration,
-  ): Promise<void> {
+  private async startEventConsumer(registration: EventConsumerRegistration): Promise<void> {
     if (!this.connection) return;
 
     try {
       const channel = await this.connection.createChannel();
       await channel.prefetch(20);
       await channel.assertQueue(registration.queueName, { durable: true });
-      await channel.bindQueue(
-        registration.queueName,
-        ENV.RABBITMQ.EVENT_EXCHANGE,
-        registration.bindingPattern,
-      );
+      await channel.bindQueue(registration.queueName, ENV.RABBITMQ.EVENT_EXCHANGE, registration.bindingPattern);
 
       await channel.consume(
         registration.queueName,

@@ -1,15 +1,11 @@
 import { IsOptional } from 'class-validator';
-import {
-  IsSwaggerNumber,
-  IsSwaggerString,
-} from 'src/decorator/swagger.decorator';
+import { IsSwaggerNumber, IsSwaggerString } from 'src/decorator/swagger.decorator';
 
 export class RealtimeTokenRequestDto {
   @IsSwaggerNumber(
     {
       default: 1,
-      description:
-        'ID của người dùng kết nối (mặc định 1 nếu không truyền trong sandbox)',
+      description: 'ID của người dùng kết nối (mặc định 1 nếu không truyền trong sandbox)',
     },
     false,
   )

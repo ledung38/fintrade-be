@@ -24,18 +24,10 @@ export class CredentialCryptoService {
     const iv = crypto.randomBytes(this.IV_BYTES);
     const cipher = crypto.createCipheriv(this.ALGORITHM, key, iv);
 
-    const encrypted = Buffer.concat([
-      cipher.update(plaintext, 'utf8'),
-      cipher.final(),
-    ]);
+    const encrypted = Buffer.concat([cipher.update(plaintext, 'utf8'), cipher.final()]);
     const authTag = cipher.getAuthTag();
 
-    return [
-      this.VERSION,
-      iv.toString('hex'),
-      authTag.toString('hex'),
-      encrypted.toString('hex'),
-    ].join(':');
+    return [this.VERSION, iv.toString('hex'), authTag.toString('hex'), encrypted.toString('hex')].join(':');
   }
 
   decrypt(payload: string, secretOverride?: string): string {
@@ -46,17 +38,10 @@ export class CredentialCryptoService {
 
     const [, ivHex, tagHex, ctHex] = parts;
     const key = this.deriveKey(secretOverride);
-    const decipher = crypto.createDecipheriv(
-      this.ALGORITHM,
-      key,
-      Buffer.from(ivHex, 'hex'),
-    );
+    const decipher = crypto.createDecipheriv(this.ALGORITHM, key, Buffer.from(ivHex, 'hex'));
     decipher.setAuthTag(Buffer.from(tagHex, 'hex'));
 
-    const decrypted = Buffer.concat([
-      decipher.update(Buffer.from(ctHex, 'hex')),
-      decipher.final(),
-    ]);
+    const decrypted = Buffer.concat([decipher.update(Buffer.from(ctHex, 'hex')), decipher.final()]);
     return decrypted.toString('utf8');
   }
 

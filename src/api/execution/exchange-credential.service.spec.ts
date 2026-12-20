@@ -48,11 +48,7 @@ describe('ExchangeCredentialService (Live Balance 10s RAM Cache & Security)', ()
       }),
     };
 
-    service = new ExchangeCredentialService(
-      mockRepo,
-      cryptoService,
-      mockAdapter,
-    );
+    service = new ExchangeCredentialService(mockRepo, cryptoService, mockAdapter);
   });
 
   it('caches Binance live balances for 10s and bypasses cache when forceRefresh=true', async () => {

@@ -12,6 +12,9 @@ class OhlcvArrays:
     lows: np.ndarray
     closes: np.ndarray
     volumes: np.ndarray
+    quote_volumes: Optional[np.ndarray] = None
+    taker_buy_volumes: Optional[np.ndarray] = None
+    taker_buy_quote_volumes: Optional[np.ndarray] = None
 
     def __len__(self) -> int:
         return len(self.closes)
@@ -85,6 +88,15 @@ class CandleBuffer:
             del buf[0]
         return True
 
+    @staticmethod
+    def _opt_float(val) -> float:
+        if val is None or val == "":
+            return float("nan")
+        try:
+            return float(val)
+        except (TypeError, ValueError):
+            return float("nan")
+
     def to_numpy(self, symbol: str, interval: str) -> Optional[OhlcvArrays]:
         buf = self._store.get(self._key(symbol, interval))
         if not buf:
@@ -97,6 +109,9 @@ class CandleBuffer:
             lows=np.array([float(c["low"]) for c in buf], dtype=np.float64),
             closes=np.array([float(c["close"]) for c in buf], dtype=np.float64),
             volumes=np.array([float(c["volume"]) for c in buf], dtype=np.float64),
+            quote_volumes=np.array([self._opt_float(c.get("quoteVolume")) for c in buf], dtype=np.float64),
+            taker_buy_volumes=np.array([self._opt_float(c.get("takerBuyVolume")) for c in buf], dtype=np.float64),
+            taker_buy_quote_volumes=np.array([self._opt_float(c.get("takerBuyQuoteVolume")) for c in buf], dtype=np.float64),
         )
 
     def count(self, symbol: str, interval: str) -> int:

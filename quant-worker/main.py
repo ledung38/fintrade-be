@@ -16,9 +16,11 @@ from bqsim_adapter import (
     PortfolioStrategySpec,
     build_panel_global_data,
     load_portfolio_strategies,
+    should_sync_derivatives,
 )
 from candle_buffer import CandleBuffer
 from config import WorkerConfig
+from derivatives_client import DerivativesCache
 from signal_contract import build_rebalance_payload, build_signal_payload
 from signal_publisher import RabbitMqSignalPublisher
 from strategies import AlphaConfluenceStrategy, AlphaStrategy
@@ -108,13 +110,18 @@ def _execute_portfolio_trigger(
     buffer: CandleBuffer,
     combo_engine: PortfolioComboEngine,
     publisher: RabbitMqSignalPublisher,
+    derivatives_cache: DerivativesCache = None,
 ) -> None:
     eval_start = time.perf_counter()
+    if derivatives_cache is not None:
+        derivatives_cache.sync_pairs([(sym, spec.interval) for sym in universe_symbols], limit=5)
+
     global_data = build_panel_global_data(
         buffer=buffer,
         tickers=universe_symbols,
         interval=spec.interval,
         universe_name=spec.universe,
+        derivatives_cache=derivatives_cache,
     )
     if global_data is None:
         return
@@ -175,6 +182,18 @@ def run() -> None:
     bqsim_loader = BQSimModuleLoader(bqsim_path=config.bqsim_path)
     combo_engine = PortfolioComboEngine(loader=bqsim_loader)
     barrier = BarCloseBarrier()
+    need_derivatives = any(
+        should_sync_derivatives(config.derivatives_feed_mode, s) for s in portfolio_specs
+    )
+    derivatives_cache = (
+        DerivativesCache(
+            fapi_url=config.binance_fapi_url,
+            max_size=config.warmup_bars,
+            max_workers=config.derivatives_max_workers,
+        )
+        if need_derivatives
+        else None
+    )
 
     # 3. Nạp danh sách Universe từ NestJS API
     universe_cache: Dict[str, List[str]] = {}
@@ -194,14 +213,35 @@ def run() -> None:
                 warmup_pairs.add((sym, spec.interval))
 
         warmup_pairs_from_fintrade(session, config, buffer, sorted(warmup_pairs))
+        if derivatives_cache is not None:
+            portfolio_pairs = sorted(
+                {
+                    (sym, spec.interval)
+                    for spec in portfolio_specs
+                    if should_sync_derivatives(config.derivatives_feed_mode, spec)
+                    for sym in universe_cache.get(spec.universe, [])
+                }
+            )
+            if portfolio_pairs:
+                t0 = time.perf_counter()
+                synced_deriv = derivatives_cache.sync_pairs(portfolio_pairs, limit=config.warmup_bars)
+                logger.info(
+                    "Warm-up synced Futures derivatives for %d/%d pairs in %.2fs (workers=%d)",
+                    synced_deriv,
+                    len(portfolio_pairs),
+                    time.perf_counter() - t0,
+                    config.derivatives_max_workers,
+                )
         all_syms = {p[0] for p in warmup_pairs}
         all_ivs = {p[1] for p in warmup_pairs}
         return all_syms, all_ivs
 
     logger.info(
-        "Starting FinTrade Quant Worker | single=%s | portfolio=%s | bqsim_path=%s",
+        "Starting FinTrade Quant Worker | single=%s | portfolio=%s | derivatives=%s(active=%s) | bqsim_path=%s",
         [s.strategy_code for s in single_strategies],
         [s.strategy_code for s in portfolio_specs],
+        config.derivatives_feed_mode,
+        derivatives_cache is not None,
         config.bqsim_path or "(unset)",
     )
 
@@ -311,6 +351,11 @@ def run() -> None:
                             timeout_sec=spec.barrier_timeout_sec or config.barrier_timeout_sec,
                         )
                         if trigger is not None:
+                            spec_deriv_cache = (
+                                derivatives_cache
+                                if should_sync_derivatives(config.derivatives_feed_mode, spec)
+                                else None
+                            )
                             _execute_portfolio_trigger(
                                 trigger=trigger,
                                 spec=spec,
@@ -318,6 +363,7 @@ def run() -> None:
                                 buffer=buffer,
                                 combo_engine=combo_engine,
                                 publisher=publisher,
+                                derivatives_cache=spec_deriv_cache,
                             )
 
             # Kiểm tra các Barrier quá grace timeout (vd 3s) để chạy dù thiếu 1-2 mã trễ
@@ -326,6 +372,11 @@ def run() -> None:
                 if spec is None:
                     continue
                 univ_syms = universe_cache.get(spec.universe, [])
+                spec_deriv_cache = (
+                    derivatives_cache
+                    if should_sync_derivatives(config.derivatives_feed_mode, spec)
+                    else None
+                )
                 _execute_portfolio_trigger(
                     trigger=timed_out_trigger,
                     spec=spec,
@@ -333,8 +384,11 @@ def run() -> None:
                     buffer=buffer,
                     combo_engine=combo_engine,
                     publisher=publisher,
+                    derivatives_cache=spec_deriv_cache,
                 )
     finally:
+        if derivatives_cache is not None:
+            derivatives_cache.close()
         consumer.close()
         publisher.close()
         logger.info("Quant worker stopped cleanly.")

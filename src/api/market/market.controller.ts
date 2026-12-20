@@ -28,8 +28,7 @@ export class MarketController {
   @Get('/symbols')
   @ApiOperation({
     summary: 'Danh sách các cặp giao dịch được hỗ trợ',
-    description:
-      'Danh sách các cặp tiền (BTCUSDT, ETHUSDT, SOLUSDT) kèm quy cách thập phân',
+    description: 'Danh sách các cặp tiền (BTCUSDT, ETHUSDT, SOLUSDT) kèm quy cách thập phân',
   })
   @ApiHandleResponse({
     summary: 'Get supported symbols',
@@ -96,10 +95,7 @@ export class MarketController {
 
     // Chỉ ghép nến live đang chạy khi không phải truy vấn lịch sử sâu (`endTime`)
     if (query.endTime === undefined) {
-      const active = this.candleAggregator.getActiveCandle(
-        query.symbol,
-        interval,
-      );
+      const active = this.candleAggregator.getActiveCandle(query.symbol, interval);
       if (active) {
         const last = candles[candles.length - 1];
         if (!last || active.openTime > last.openTime) {
@@ -146,11 +142,7 @@ export class MarketController {
   async getUniverse(@Query() query: GetUniverseDto) {
     const tierName = (query.name || 'TOP30').toUpperCase();
     const marketMode = query.marketMode || MarketModeEnum.SPOT;
-    const universe = await this.universeService.getUniverse(
-      tierName,
-      marketMode,
-      query.date,
-    );
+    const universe = await this.universeService.getUniverse(tierName, marketMode, query.date);
     if (!universe) {
       throw new NotFoundException(
         `Không tìm thấy Universe [${tierName}] cho chế độ [${marketMode}]${query.date ? ` ngày ${query.date}` : ''}`,
@@ -162,16 +154,13 @@ export class MarketController {
   @Get('/universes')
   @ApiOperation({
     summary: 'Lấy toàn bộ các rổ Universe mới nhất (ALL, TOP10..TOP100)',
-    description:
-      'Trả về snapshot mới nhất của tất cả các rổ Universe phục vụ Quant Worker và Dashboard',
+    description: 'Trả về snapshot mới nhất của tất cả các rổ Universe phục vụ Quant Worker và Dashboard',
   })
   @ApiHandleResponse({
     summary: 'Get all latest universe snapshots',
     type: Object,
   })
-  async getAllUniverses(
-    @Query('marketMode') marketMode: MarketModeEnum = MarketModeEnum.SPOT,
-  ) {
+  async getAllUniverses(@Query('marketMode') marketMode: MarketModeEnum = MarketModeEnum.SPOT) {
     return this.universeService.getAllLatestUniverses(marketMode);
   }
 

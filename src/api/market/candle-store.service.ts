@@ -32,6 +32,14 @@ export class CandleStoreService {
     return new BigNumber(value).toFixed(8);
   }
 
+  private normalizeOptionalDecimal(value?: string): string {
+    if (value === undefined || value === null || value === '') {
+      return '0.00000000';
+    }
+    const bn = new BigNumber(value);
+    return bn.isFinite() ? bn.toFixed(8) : '0.00000000';
+  }
+
   private toEntity(candle: Candlestick): Partial<MarketCandle> {
     return {
       symbol: candle.symbol.toUpperCase(),
@@ -43,6 +51,9 @@ export class CandleStoreService {
       low: this.normalizeDecimal(candle.low),
       close: this.normalizeDecimal(candle.close),
       volume: this.normalizeDecimal(candle.volume),
+      quoteVolume: this.normalizeOptionalDecimal(candle.quoteVolume),
+      takerBuyVolume: this.normalizeOptionalDecimal(candle.takerBuyVolume),
+      takerBuyQuoteVolume: this.normalizeOptionalDecimal(candle.takerBuyQuoteVolume),
       tradesCount: candle.tradesCount ?? 0,
     };
   }
@@ -58,6 +69,9 @@ export class CandleStoreService {
       low: row.low,
       close: row.close,
       volume: row.volume,
+      quoteVolume: row.quoteVolume,
+      takerBuyVolume: row.takerBuyVolume,
+      takerBuyQuoteVolume: row.takerBuyQuoteVolume,
       tradesCount: row.tradesCount,
       isClosed: true,
     };
@@ -67,11 +81,7 @@ export class CandleStoreService {
    * Đưa 1 hoặc nhiều nến chốt vào RAM ring buffer (dedupe theo openTime, giữ thứ tự tăng dần, cắt tối đa 1000).
    * Trả về số lượng nến MỚI thực sự được thêm vào buffer.
    */
-  private upsertBuffer(
-    symbol: string,
-    interval: string,
-    candles: Candlestick[],
-  ): number {
+  private upsertBuffer(symbol: string, interval: string, candles: Candlestick[]): number {
     const key = this.buildKey(symbol, interval);
     const existing = this.ringBuffers.get(key) || [];
     const byOpenTime = new Map<number, Candlestick>();
@@ -93,17 +103,16 @@ export class CandleStoreService {
         low: this.normalizeDecimal(c.low),
         close: this.normalizeDecimal(c.close),
         volume: this.normalizeDecimal(c.volume),
+        quoteVolume: c.quoteVolume !== undefined ? this.normalizeOptionalDecimal(c.quoteVolume) : undefined,
+        takerBuyVolume: c.takerBuyVolume !== undefined ? this.normalizeOptionalDecimal(c.takerBuyVolume) : undefined,
+        takerBuyQuoteVolume:
+          c.takerBuyQuoteVolume !== undefined ? this.normalizeOptionalDecimal(c.takerBuyQuoteVolume) : undefined,
         isClosed: true,
       });
     }
 
-    const sorted = Array.from(byOpenTime.values()).sort(
-      (a, b) => a.openTime - b.openTime,
-    );
-    const trimmed =
-      sorted.length > this.MAX_BUFFER_SIZE
-        ? sorted.slice(-this.MAX_BUFFER_SIZE)
-        : sorted;
+    const sorted = Array.from(byOpenTime.values()).sort((a, b) => a.openTime - b.openTime);
+    const trimmed = sorted.length > this.MAX_BUFFER_SIZE ? sorted.slice(-this.MAX_BUFFER_SIZE) : sorted;
 
     this.ringBuffers.set(key, trimmed);
     return insertedCount;
@@ -159,9 +168,7 @@ export class CandleStoreService {
         await this.upsertToDb(chunk);
       }
     } catch (err) {
-      this.logger.error(
-        `Failed to batch upsert ${closedOnly.length} candles: ${(err as Error).message}`,
-      );
+      this.logger.error(`Failed to batch upsert ${closedOnly.length} candles: ${(err as Error).message}`);
     }
 
     return closedOnly.length;
@@ -182,6 +189,9 @@ export class CandleStoreService {
           'low',
           'close',
           'volume',
+          'quote_volume',
+          'taker_buy_volume',
+          'taker_buy_quote_volume',
           'trades_count',
           'updated_at',
         ],
@@ -193,11 +203,7 @@ export class CandleStoreService {
   /**
    * Nạp sẵn từ PostgreSQL vào RAM ring buffer (khi app restart).
    */
-  async loadBufferFromDb(
-    symbol: string,
-    interval: KlineInterval,
-    limit = this.MAX_BUFFER_SIZE,
-  ): Promise<number> {
+  async loadBufferFromDb(symbol: string, interval: KlineInterval, limit = this.MAX_BUFFER_SIZE): Promise<number> {
     const take = Math.min(Math.max(limit, 1), this.MAX_BUFFER_SIZE);
     const rows = await this.candleRepo
       .createQueryBuilder('c')
@@ -221,10 +227,7 @@ export class CandleStoreService {
   /**
    * Lấy openTime mới nhất hiện có (ưu tiên RAM, fallback Postgres).
    */
-  async getLatestOpenTime(
-    symbol: string,
-    interval: KlineInterval,
-  ): Promise<number | null> {
+  async getLatestOpenTime(symbol: string, interval: KlineInterval): Promise<number | null> {
     const key = this.buildKey(symbol, interval);
     const buf = this.ringBuffers.get(key);
     if (buf && buf.length > 0) {
@@ -272,21 +275,16 @@ export class CandleStoreService {
 
     // Fallback: đọc từ PostgreSQL
     try {
-      const qb = this.candleRepo
-        .createQueryBuilder('c')
-        .where('c.symbol = :symbol AND c.interval = :interval', {
-          symbol: upperSymbol,
-          interval,
-        });
+      const qb = this.candleRepo.createQueryBuilder('c').where('c.symbol = :symbol AND c.interval = :interval', {
+        symbol: upperSymbol,
+        interval,
+      });
 
       if (endTime !== undefined) {
         qb.andWhere('c.open_time <= :endTime', { endTime: String(endTime) });
       }
 
-      const rows = await qb
-        .orderBy('c.open_time', 'DESC')
-        .take(take)
-        .getMany();
+      const rows = await qb.orderBy('c.open_time', 'DESC').take(take).getMany();
 
       if (rows.length > 0) {
         return rows.reverse().map((r) => this.fromEntity(r));
@@ -298,9 +296,7 @@ export class CandleStoreService {
     }
 
     // Nếu DB chưa có hoặc lỗi, trả về phần đang có trong RAM
-    const fallback = endTime
-      ? buf.filter((c) => c.openTime <= endTime)
-      : buf;
+    const fallback = endTime ? buf.filter((c) => c.openTime <= endTime) : buf;
     return fallback.slice(-take);
   }
 
@@ -308,15 +304,11 @@ export class CandleStoreService {
    * Thống kê số lượng nến chốt hiện có trong RAM buffer cho pipeline-status.
    */
   getStats(): Record<string, { count: number; latestOpenTime: number | null }> {
-    const stats: Record<
-      string,
-      { count: number; latestOpenTime: number | null }
-    > = {};
+    const stats: Record<string, { count: number; latestOpenTime: number | null }> = {};
     for (const [key, list] of this.ringBuffers.entries()) {
       stats[key] = {
         count: list.length,
-        latestOpenTime:
-          list.length > 0 ? list[list.length - 1].openTime : null,
+        latestOpenTime: list.length > 0 ? list[list.length - 1].openTime : null,
       };
     }
     return stats;

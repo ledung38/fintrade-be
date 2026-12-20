@@ -9,13 +9,14 @@ import { GetLedgerDto, LedgerEntryResponse } from 'src/dto/account-dto/get-ledge
 import { RequestAuth } from 'src/dto/common-request.dto';
 import { AccountService } from './account.service';
 
-@IsAuthController('accounts', 'Accounts & Financial Ledger', true)
+@IsAuthController('accounts', 'Accounts & Financial Ledger', true, false)
 export class AccountController {
   constructor(private readonly accountService: AccountService) {}
 
   @Get('/balances')
   @ApiOperation({
-    summary: 'Lấy danh sách số dư tất cả các loại tài sản của người dùng (USDT, BTC, ETH, SOL và các altcoin đã giao dịch)',
+    summary:
+      'Lấy danh sách số dư tất cả các loại tài sản của người dùng (USDT, BTC, ETH, SOL và các altcoin đã giao dịch)',
     description: 'Bao gồm available_balance, locked_balance và total_balance tính bằng BigNumber',
   })
   @ApiHandleResponse({
@@ -45,10 +46,7 @@ export class AccountController {
     description: 'Truy vấn nhật ký biến động số dư theo chuẩn kế toán kép (Double-Entry Bookkeeping)',
   })
   @ApiPaginatedResponse(LedgerEntryResponse, 'Get paginated ledger audit entries')
-  async getLedgerHistory(
-    @Req() req: RequestAuth,
-    @Query() query: GetLedgerDto,
-  ) {
+  async getLedgerHistory(@Req() req: RequestAuth, @Query() query: GetLedgerDto) {
     return await this.accountService.getLedgerHistory(req.user.userId, query);
   }
 
@@ -61,11 +59,7 @@ export class AccountController {
     summary: 'Audit ledger balance consistency',
     type: AuditAccountResponse,
   })
-  async auditAccount(
-    @Req() req: RequestAuth,
-    @Param('currency') currency: string,
-  ) {
+  async auditAccount(@Req() req: RequestAuth, @Param('currency') currency: string) {
     return await this.accountService.auditAccount(req.user.userId, currency);
   }
 }
-

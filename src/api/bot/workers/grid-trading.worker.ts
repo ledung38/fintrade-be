@@ -4,18 +4,10 @@ import BigNumber from 'bignumber.js';
 import { CandleAggregatorService } from 'src/api/market/candle-aggregator.service';
 import { TradeDomainEvent } from 'src/api/order/order.interface';
 import { OrderService } from 'src/api/order/order.service';
-import {
-  ExecutionModeEnum,
-  OrderSideEnum,
-  OrderTypeEnum,
-} from 'src/constant/trading.enum';
+import { ExecutionModeEnum, OrderSideEnum, OrderTypeEnum } from 'src/constant/trading.enum';
 import { BotConfig } from 'src/entities/bot-config.entity';
 import { Repository } from 'typeorm';
-import {
-  BotRuntimeState,
-  GridLevelState,
-  GridParameters,
-} from '../bot.interface';
+import { BotRuntimeState, GridLevelState, GridParameters } from '../bot.interface';
 
 @Injectable()
 export class GridTradingWorker {
@@ -47,9 +39,7 @@ export class GridTradingWorker {
     const stepBN = upperBN.minus(lowerBN).dividedBy(levels - 1);
 
     const latestTick = this.candleAggregator.getLatestPrice(bot.symbol);
-    const currentPriceBN = latestTick
-      ? new BigNumber(latestTick.price)
-      : lowerBN.plus(upperBN).dividedBy(2); // Fallback mức giữa
+    const currentPriceBN = latestTick ? new BigNumber(latestTick.price) : lowerBN.plus(upperBN).dividedBy(2); // Fallback mức giữa
 
     const gridLevels: GridLevelState[] = [];
 
@@ -67,27 +57,22 @@ export class GridTradingWorker {
       // Nếu mức giá nhỏ hơn giá thị trường hiện tại -> Đặt lệnh BUY LIMIT
       if (priceBN.isLessThan(currentPriceBN)) {
         try {
-          const isLiveMode =
-            bot.executionMode && bot.executionMode !== ExecutionModeEnum.PAPER;
+          const isLiveMode = bot.executionMode && bot.executionMode !== ExecutionModeEnum.PAPER;
           const idempotencyKey = `grid-${bot.id}-buy-${i}-${Date.now()}`;
-          const res = await this.orderService.createOrder(
-            bot.userId,
-            idempotencyKey,
-            {
-              symbol: bot.symbol,
-              side: OrderSideEnum.BUY,
-              type: OrderTypeEnum.LIMIT,
-              price,
-              quantity: params.quantityPerGrid,
-              botId: bot.id,
-              ...(isLiveMode
-                ? {
-                    executionMode: bot.executionMode,
-                    credentialId: bot.credentialId ?? undefined,
-                  }
-                : {}),
-            },
-          );
+          const res = await this.orderService.createOrder(bot.userId, idempotencyKey, {
+            symbol: bot.symbol,
+            side: OrderSideEnum.BUY,
+            type: OrderTypeEnum.LIMIT,
+            price,
+            quantity: params.quantityPerGrid,
+            botId: bot.id,
+            ...(isLiveMode
+              ? {
+                  executionMode: bot.executionMode,
+                  credentialId: bot.credentialId ?? undefined,
+                }
+              : {}),
+          });
 
           levelState.status = 'BUY_PLACED';
           levelState.activeOrderId = res.order.id;
@@ -114,7 +99,9 @@ export class GridTradingWorker {
       gridLevels,
     });
 
-    this.logger.log(`Grid Bot #${bot.id} started with ${levels} levels for ${bot.symbol} (Range: ${params.lowerPrice} - ${params.upperPrice})`);
+    this.logger.log(
+      `Grid Bot #${bot.id} started with ${levels} levels for ${bot.symbol} (Range: ${params.lowerPrice} - ${params.upperPrice})`,
+    );
   }
 
   /**
@@ -162,28 +149,22 @@ export class GridTradingWorker {
         if (nextLevelIndex < runtime.gridLevels.length) {
           const targetLevel = runtime.gridLevels[nextLevelIndex];
           try {
-            const isLiveMode =
-              runtime.executionMode &&
-              runtime.executionMode !== ExecutionModeEnum.PAPER;
+            const isLiveMode = runtime.executionMode && runtime.executionMode !== ExecutionModeEnum.PAPER;
             const idempotencyKey = `grid-${botId}-sell-${targetLevel.index}-${Date.now()}`;
-            const res = await this.orderService.createOrder(
-              runtime.userId,
-              idempotencyKey,
-              {
-                symbol: runtime.symbol,
-                side: OrderSideEnum.SELL,
-                type: OrderTypeEnum.LIMIT,
-                price: targetLevel.price,
-                quantity: trade.quantity,
-                botId,
-                ...(isLiveMode
-                  ? {
-                      executionMode: runtime.executionMode,
-                      credentialId: runtime.credentialId ?? undefined,
-                    }
-                  : {}),
-              },
-            );
+            const res = await this.orderService.createOrder(runtime.userId, idempotencyKey, {
+              symbol: runtime.symbol,
+              side: OrderSideEnum.SELL,
+              type: OrderTypeEnum.LIMIT,
+              price: targetLevel.price,
+              quantity: trade.quantity,
+              botId,
+              ...(isLiveMode
+                ? {
+                    executionMode: runtime.executionMode,
+                    credentialId: runtime.credentialId ?? undefined,
+                  }
+                : {}),
+            });
 
             targetLevel.status = 'SELL_PLACED';
             targetLevel.activeOrderId = res.order.id;
@@ -210,28 +191,22 @@ export class GridTradingWorker {
         if (prevLevelIndex >= 0) {
           const targetLevel = runtime.gridLevels[prevLevelIndex];
           try {
-            const isLiveMode =
-              runtime.executionMode &&
-              runtime.executionMode !== ExecutionModeEnum.PAPER;
+            const isLiveMode = runtime.executionMode && runtime.executionMode !== ExecutionModeEnum.PAPER;
             const idempotencyKey = `grid-${botId}-buy-${targetLevel.index}-${Date.now()}`;
-            const res = await this.orderService.createOrder(
-              runtime.userId,
-              idempotencyKey,
-              {
-                symbol: runtime.symbol,
-                side: OrderSideEnum.BUY,
-                type: OrderTypeEnum.LIMIT,
-                price: targetLevel.price,
-                quantity: trade.quantity,
-                botId,
-                ...(isLiveMode
-                  ? {
-                      executionMode: runtime.executionMode,
-                      credentialId: runtime.credentialId ?? undefined,
-                    }
-                  : {}),
-              },
-            );
+            const res = await this.orderService.createOrder(runtime.userId, idempotencyKey, {
+              symbol: runtime.symbol,
+              side: OrderSideEnum.BUY,
+              type: OrderTypeEnum.LIMIT,
+              price: targetLevel.price,
+              quantity: trade.quantity,
+              botId,
+              ...(isLiveMode
+                ? {
+                    executionMode: runtime.executionMode,
+                    credentialId: runtime.credentialId ?? undefined,
+                  }
+                : {}),
+            });
 
             targetLevel.status = 'BUY_PLACED';
             targetLevel.activeOrderId = res.order.id;

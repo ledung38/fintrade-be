@@ -126,22 +126,16 @@ export class PortfolioRebalancerService {
     const params = (bot.parameters || {}) as Partial<PortfolioRebalanceParameters>;
 
     if (!params.strategyCode || !params.universe || !params.candleInterval) {
-      throw new Error(
-        `Portfolio Bot #${bot.id} thiếu tham số strategyCode / universe / candleInterval`,
-      );
+      throw new Error(`Portfolio Bot #${bot.id} thiếu tham số strategyCode / universe / candleInterval`);
     }
 
     if (!(KLINE_INTERVALS as string[]).includes(params.candleInterval)) {
-      throw new Error(
-        `Portfolio Bot #${bot.id} sử dụng interval không hợp lệ: ${params.candleInterval}`,
-      );
+      throw new Error(`Portfolio Bot #${bot.id} sử dụng interval không hợp lệ: ${params.candleInterval}`);
     }
 
     const budgetBN = new BigNumber(params.budgetUsdt || '0');
     if (!budgetBN.isFinite() || !budgetBN.isGreaterThan(0)) {
-      throw new Error(
-        `Portfolio Bot #${bot.id} yêu cầu budgetUsdt > 0 (hiện tại: ${params.budgetUsdt})`,
-      );
+      throw new Error(`Portfolio Bot #${bot.id} yêu cầu budgetUsdt > 0 (hiện tại: ${params.budgetUsdt})`);
     }
 
     const state: BotRuntimeState = {
@@ -157,15 +151,9 @@ export class PortfolioRebalancerService {
       universe: params.universe.toUpperCase(),
       candleInterval: params.candleInterval,
       budgetUsdt: budgetBN.toFixed(8),
-      minNotionalUsdt: new BigNumber(
-        params.minNotionalUsdt || this.DEFAULT_MIN_NOTIONAL,
-      ).toFixed(8),
-      turnoverDeadbandPct: new BigNumber(
-        params.turnoverDeadbandPct ?? this.DEFAULT_DEADBAND_PCT,
-      ).toFixed(6),
-      maxStalenessMs:
-        params.maxStalenessMs ??
-        DEFAULT_REBALANCE_STALENESS_MS[params.candleInterval],
+      minNotionalUsdt: new BigNumber(params.minNotionalUsdt || this.DEFAULT_MIN_NOTIONAL).toFixed(8),
+      turnoverDeadbandPct: new BigNumber(params.turnoverDeadbandPct ?? this.DEFAULT_DEADBAND_PCT).toFixed(6),
+      maxStalenessMs: params.maxStalenessMs ?? DEFAULT_REBALANCE_STALENESS_MS[params.candleInterval],
     };
 
     this.activeBots.set(bot.id, state);
@@ -192,14 +180,14 @@ export class PortfolioRebalancerService {
 
     for (const bot of this.activeBots.values()) {
       if (!bot.universe || !bot.candleInterval) continue;
-      const snapshot = await this.universeService.getUniverse(
-        bot.universe,
-        bot.marketMode || MarketModeEnum.SPOT,
-      );
+      const snapshot = await this.universeService.getUniverse(bot.universe, bot.marketMode || MarketModeEnum.SPOT);
       const symbols =
         snapshot && snapshot.symbols.length > 0
           ? snapshot.symbols
-          : this.candleAggregator.getSupportedSymbols().slice(0, 30).map((s) => s.symbol);
+          : this.candleAggregator
+              .getSupportedSymbols()
+              .slice(0, 30)
+              .map((s) => s.symbol);
 
       for (const sym of symbols) {
         let set = targets.get(sym);
@@ -219,9 +207,7 @@ export class PortfolioRebalancerService {
    */
   async handleRebalance(payload: unknown): Promise<'ACK' | 'NACK'> {
     if (!this.isValidPayload(payload)) {
-      this.logger.warn(
-        `Malformed portfolio rebalance payload, routing to DLQ: ${JSON.stringify(payload)}`,
-      );
+      this.logger.warn(`Malformed portfolio rebalance payload, routing to DLQ: ${JSON.stringify(payload)}`);
       return 'NACK';
     }
 
@@ -252,10 +238,7 @@ export class PortfolioRebalancerService {
     }
 
     const matchingBots = Array.from(this.activeBots.values()).filter(
-      (b) =>
-        b.isActive &&
-        b.strategyCode === payload.strategyCode &&
-        b.candleInterval === payload.interval,
+      (b) => b.isActive && b.strategyCode === payload.strategyCode && b.candleInterval === payload.interval,
     );
 
     if (matchingBots.length === 0) {
@@ -279,12 +262,8 @@ export class PortfolioRebalancerService {
     payload: TargetPortfolioPayload,
   ): RebalancePlan {
     const budgetUsdtBN = new BigNumber(bot.budgetUsdt || '0');
-    const minNotionalBN = new BigNumber(
-      bot.minNotionalUsdt || this.DEFAULT_MIN_NOTIONAL,
-    );
-    const deadbandUsdtBN = budgetUsdtBN.multipliedBy(
-      bot.turnoverDeadbandPct || this.DEFAULT_DEADBAND_PCT,
-    );
+    const minNotionalBN = new BigNumber(bot.minNotionalUsdt || this.DEFAULT_MIN_NOTIONAL);
+    const deadbandUsdtBN = budgetUsdtBN.multipliedBy(bot.turnoverDeadbandPct || this.DEFAULT_DEADBAND_PCT);
 
     const posMap = new Map<string, BotPosition>();
     for (const pos of currentPositions) {
@@ -318,9 +297,7 @@ export class PortfolioRebalancerService {
       const priceStr = liveTick?.price || alloc?.refPrice || pos?.avgEntryPrice;
       const priceBN = new BigNumber(priceStr || '0');
       if (!priceBN.isFinite() || !priceBN.isGreaterThan(0)) {
-        this.logger.warn(
-          `[RebalanceSkipPrice] Bot #${bot.botId} missing valid price for ${symbol}, skipping.`,
-        );
+        this.logger.warn(`[RebalanceSkipPrice] Bot #${bot.botId} missing valid price for ${symbol}, skipping.`);
         continue;
       }
 
@@ -347,13 +324,8 @@ export class PortfolioRebalancerService {
       const qtyDecimals = symInfo?.quantityDecimals ?? 6;
 
       if (deltaUsdtBN.isLessThan(0)) {
-        const rawSellQty = isFullExit
-          ? curQtyBN
-          : BigNumber.min(curQtyBN, absDeltaUsdtBN.dividedBy(priceBN));
-        const flooredQty = rawSellQty.decimalPlaces(
-          qtyDecimals,
-          BigNumber.ROUND_DOWN,
-        );
+        const rawSellQty = isFullExit ? curQtyBN : BigNumber.min(curQtyBN, absDeltaUsdtBN.dividedBy(priceBN));
+        const flooredQty = rawSellQty.decimalPlaces(qtyDecimals, BigNumber.ROUND_DOWN);
         if (flooredQty.isGreaterThan(0)) {
           sellOrders.push({
             symbol,
@@ -366,10 +338,7 @@ export class PortfolioRebalancerService {
         }
       } else if (deltaUsdtBN.isGreaterThan(0)) {
         const rawBuyQty = deltaUsdtBN.dividedBy(priceBN);
-        const flooredQty = rawBuyQty.decimalPlaces(
-          qtyDecimals,
-          BigNumber.ROUND_DOWN,
-        );
+        const flooredQty = rawBuyQty.decimalPlaces(qtyDecimals, BigNumber.ROUND_DOWN);
         if (flooredQty.isGreaterThan(0)) {
           buyOrders.push({
             symbol,
@@ -391,14 +360,9 @@ export class PortfolioRebalancerService {
     };
   }
 
-  private async executeBotRebalance(
-    bot: BotRuntimeState,
-    payload: TargetPortfolioPayload,
-    now: number,
-  ): Promise<void> {
+  private async executeBotRebalance(bot: BotRuntimeState, payload: TargetPortfolioPayload, now: number): Promise<void> {
     // 1. Staleness Guard
-    const maxStalenessMs =
-      bot.maxStalenessMs ?? DEFAULT_REBALANCE_STALENESS_MS[payload.interval];
+    const maxStalenessMs = bot.maxStalenessMs ?? DEFAULT_REBALANCE_STALENESS_MS[payload.interval];
     const ageMs = now - payload.candleCloseTime;
     if (ageMs > maxStalenessMs) {
       this.totalSkippedStale += 1;
@@ -461,11 +425,7 @@ export class PortfolioRebalancerService {
     );
 
     if (executedCount > 0) {
-      await this.botConfigRepo.increment(
-        { id: bot.botId },
-        'totalTradesCount',
-        executedCount,
-      );
+      await this.botConfigRepo.increment({ id: bot.botId }, 'totalTradesCount', executedCount);
     }
 
     this.logger.log(
@@ -509,34 +469,24 @@ export class PortfolioRebalancerService {
     leg: RebalanceLegOrder,
     marketMode: MarketModeEnum,
   ): Promise<boolean> {
-    const idempotencyKey = this.buildIdempotencyKey(
-      bot.botId,
-      payload.rebalanceId,
-      leg.symbol,
-      leg.side,
-    );
+    const idempotencyKey = this.buildIdempotencyKey(bot.botId, payload.rebalanceId, leg.symbol, leg.side);
 
-    const isLiveMode =
-      bot.executionMode && bot.executionMode !== ExecutionModeEnum.PAPER;
+    const isLiveMode = bot.executionMode && bot.executionMode !== ExecutionModeEnum.PAPER;
 
     try {
-      const res = await this.orderService.createOrder(
-        bot.userId,
-        idempotencyKey,
-        {
-          symbol: leg.symbol,
-          side: leg.side,
-          type: OrderTypeEnum.MARKET,
-          quantity: leg.quantity,
-          botId: bot.botId,
-          ...(isLiveMode
-            ? {
-                executionMode: bot.executionMode,
-                credentialId: bot.credentialId ?? undefined,
-              }
-            : {}),
-        },
-      );
+      const res = await this.orderService.createOrder(bot.userId, idempotencyKey, {
+        symbol: leg.symbol,
+        side: leg.side,
+        type: OrderTypeEnum.MARKET,
+        quantity: leg.quantity,
+        botId: bot.botId,
+        ...(isLiveMode
+          ? {
+              executionMode: bot.executionMode,
+              credentialId: bot.credentialId ?? undefined,
+            }
+          : {}),
+      });
 
       if (res.idempotentReplay) {
         this.totalSkippedDuplicate += 1;
@@ -550,10 +500,7 @@ export class PortfolioRebalancerService {
       // Bắt buộc chờ kết quả khớp thật từ Binance (đảm bảo Sell-First về USDT trước khi Buy-After)
       // và chỉ cập nhật bot_position theo số khớp THỰC TẾ (tránh Position Drift!).
       if (isLiveMode && res.order?.id && this.orderService.waitForLiveOrderCompletion) {
-        const finalOrder = await this.orderService.waitForLiveOrderCompletion(
-          res.order.id,
-          8000,
-        );
+        const finalOrder = await this.orderService.waitForLiveOrderCompletion(res.order.id, 8000);
         if (
           !finalOrder ||
           finalOrder.status === OrderStatusEnum.REJECTED ||
@@ -592,10 +539,7 @@ export class PortfolioRebalancerService {
           positionSide: updatedPos.positionSide,
           quantity: updatedPos.quantity,
           avgEntryPrice: updatedPos.avgEntryPrice,
-          executionMode:
-            updatedPos.executionMode ||
-            bot.executionMode ||
-            ExecutionModeEnum.PAPER,
+          executionMode: updatedPos.executionMode || bot.executionMode || ExecutionModeEnum.PAPER,
           timestamp: ts,
         });
         void this.rabbitmqService.publishEvent({
@@ -685,19 +629,13 @@ export class PortfolioRebalancerService {
 
     if (side === OrderSideEnum.BUY) {
       const newQtyBN = oldQtyBN.plus(deltaQtyBN);
-      const totalCostBN = oldQtyBN
-        .multipliedBy(oldAvgBN)
-        .plus(deltaQtyBN.multipliedBy(execPriceBN));
-      const newAvgBN = newQtyBN.isGreaterThan(0)
-        ? totalCostBN.dividedBy(newQtyBN)
-        : new BigNumber(0);
+      const totalCostBN = oldQtyBN.multipliedBy(oldAvgBN).plus(deltaQtyBN.multipliedBy(execPriceBN));
+      const newAvgBN = newQtyBN.isGreaterThan(0) ? totalCostBN.dividedBy(newQtyBN) : new BigNumber(0);
 
       pos.quantity = newQtyBN.toFixed(8);
       pos.avgEntryPrice = newAvgBN.toFixed(8);
     } else {
-      const remainingBN = isFullExit
-        ? new BigNumber(0)
-        : BigNumber.max(new BigNumber(0), oldQtyBN.minus(deltaQtyBN));
+      const remainingBN = isFullExit ? new BigNumber(0) : BigNumber.max(new BigNumber(0), oldQtyBN.minus(deltaQtyBN));
       pos.quantity = remainingBN.toFixed(8);
       if (remainingBN.isZero()) {
         pos.avgEntryPrice = '0.00000000';
@@ -730,10 +668,7 @@ export class PortfolioRebalancerService {
         if (markPrice) {
           const markBN = new BigNumber(markPrice);
           marketValueUsdt = qtyBN.multipliedBy(markBN).toFixed(8);
-          const diffBN =
-            p.positionSide === PositionSideEnum.SHORT
-              ? avgBN.minus(markBN)
-              : markBN.minus(avgBN);
+          const diffBN = p.positionSide === PositionSideEnum.SHORT ? avgBN.minus(markBN) : markBN.minus(avgBN);
           unrealizedPnl = diffBN.multipliedBy(qtyBN).toFixed(8);
         }
 
@@ -760,12 +695,7 @@ export class PortfolioRebalancerService {
   /**
    * Tạo Idempotency-Key xác định trước <= 64 ký tự (dạng `reb-<botId>-<32_hex_chars>`)
    */
-  buildIdempotencyKey(
-    botId: number,
-    rebalanceId: string,
-    symbol: string,
-    side: OrderSideEnum,
-  ): string {
+  buildIdempotencyKey(botId: number, rebalanceId: string, symbol: string, side: OrderSideEnum): string {
     const digest = createHash('sha256')
       .update(`${botId}:${rebalanceId}:${symbol.toUpperCase()}:${side}`)
       .digest('hex')

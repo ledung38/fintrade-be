@@ -4,6 +4,8 @@ from typing import List
 
 from dotenv import load_dotenv
 
+from bqsim_adapter import parse_derivatives_feed_mode
+
 load_dotenv()
 
 
@@ -31,6 +33,9 @@ class WorkerConfig:
     bqsim_path: str
     strategies_config_path: str
     barrier_timeout_sec: float
+    derivatives_feed_mode: str
+    derivatives_max_workers: int
+    binance_fapi_url: str
 
     @classmethod
     def from_env(cls) -> "WorkerConfig":
@@ -54,4 +59,7 @@ class WorkerConfig:
             bqsim_path=os.getenv("BQSIM_PATH", ""),
             strategies_config_path=os.getenv("STRATEGIES_CONFIG_PATH", default_config),
             barrier_timeout_sec=float(os.getenv("BARRIER_TIMEOUT_SEC", "3.0")),
+            derivatives_feed_mode=parse_derivatives_feed_mode(os.getenv("ENABLE_DERIVATIVES_FEED", "auto")),
+            derivatives_max_workers=max(1, int(os.getenv("DERIVATIVES_MAX_WORKERS", "8"))),
+            binance_fapi_url=os.getenv("BINANCE_FAPI_URL", "https://fapi.binance.com").rstrip("/"),
         )

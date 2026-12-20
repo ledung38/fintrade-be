@@ -1,20 +1,13 @@
- import { Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import BigNumber from 'bignumber.js';
-import {
-  CandleInterval,
-  Candlestick,
-  MarketSymbolInfo,
-  MarketTick,
-} from './market.interface';
+import { CandleInterval, Candlestick, MarketSymbolInfo, MarketTick } from './market.interface';
 
 @Injectable()
 export class CandleAggregatorService {
   private readonly MAX_CANDLES_HISTORY = 500;
   // Chỉ tự gom nến 1s từ luồng @trade cho biểu đồ UI siêu mượt.
   // Các khung 1m, 5m, 15m, 1h, 1d lấy trực tiếp từ Binance @kline_<interval> & REST /api/v3/klines (khớp 1:1 với backtest).
-  private readonly intervals: { interval: CandleInterval; ms: number }[] = [
-    { interval: '1s', ms: 1000 },
-  ];
+  private readonly intervals: { interval: CandleInterval; ms: number }[] = [{ interval: '1s', ms: 1000 }];
 
   // Lưu trữ tick giá mới nhất của từng cặp coin
   private latestTicks = new Map<string, MarketTick>();
@@ -65,9 +58,7 @@ export class CandleAggregatorService {
   ];
 
   // Bảng tra cứu O(1) cho danh sách symbol động toàn sàn
-  private symbolMap = new Map<string, MarketSymbolInfo>(
-    this.supportedSymbols.map((s) => [s.symbol, s]),
-  );
+  private symbolMap = new Map<string, MarketSymbolInfo>(this.supportedSymbols.map((s) => [s.symbol, s]));
 
   // Callback listeners khi có tick từ @trade (cho Matching Engine, Centrifugo broadcast nhóm featured)
   private readonly tickListeners: ((tick: MarketTick) => void)[] = [];
@@ -76,10 +67,7 @@ export class CandleAggregatorService {
   private readonly priceUpdateListeners: ((tick: MarketTick) => void)[] = [];
 
   // Callback listeners khi có nến mới/đóng nến (cho Centrifugo, TradingView charts)
-  private readonly candleListeners: ((
-    candle: Candlestick,
-    isClosed: boolean,
-  ) => void)[] = [];
+  private readonly candleListeners: ((candle: Candlestick, isClosed: boolean) => void)[] = [];
 
   /**
    * Đăng ký callback nhận luồng tick thời gian thực (@trade)
@@ -300,11 +288,7 @@ export class CandleAggregatorService {
   /**
    * Lấy danh sách nến 1s từ RAM để vẽ biểu đồ realtime UI
    */
-  getCandles(
-    symbol: string,
-    interval: CandleInterval = '1s',
-    limit = 100,
-  ): Candlestick[] {
+  getCandles(symbol: string, interval: CandleInterval = '1s', limit = 100): Candlestick[] {
     const key = `${symbol.toUpperCase()}_${interval}`;
     const history = this.candleHistory.get(key) || [];
     const active = this.activeCandles.get(key);

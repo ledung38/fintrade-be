@@ -9,12 +9,7 @@ import { MatchingController } from './matching.controller';
 import { MatchingService } from './matching.service';
 
 @Module({
-  imports: [
-    TypeOrmModule.forFeature([Trade, Order]),
-    AccountModule,
-    MarketModule,
-    OrderModule,
-  ],
+  imports: [TypeOrmModule.forFeature([Trade, Order]), AccountModule, MarketModule, OrderModule],
   controllers: [MatchingController],
   providers: [MatchingService],
   exports: [MatchingService],

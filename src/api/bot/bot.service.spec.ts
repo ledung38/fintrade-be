@@ -90,12 +90,8 @@ describe('BotService (Algorithmic Trading Bot Manager)', () => {
         'trade.*',
         expect.any(Function),
       );
-      expect(mockRabbitmqService.registerSignalConsumer).toHaveBeenCalledWith(
-        expect.any(Function),
-      );
-      expect(mockRabbitmqService.registerRebalanceConsumer).toHaveBeenCalledWith(
-        expect.any(Function),
-      );
+      expect(mockRabbitmqService.registerSignalConsumer).toHaveBeenCalledWith(expect.any(Function));
+      expect(mockRabbitmqService.registerRebalanceConsumer).toHaveBeenCalledWith(expect.any(Function));
     });
   });
 
@@ -177,9 +173,7 @@ describe('BotService (Algorithmic Trading Bot Manager)', () => {
 
       expect(started.isActive).toBe(true);
       expect(mockGridWorker.startBot).toHaveBeenCalledWith(existingBot);
-      expect(mockBotConfigRepo.save).toHaveBeenCalledWith(
-        expect.objectContaining({ isActive: true }),
-      );
+      expect(mockBotConfigRepo.save).toHaveBeenCalledWith(expect.objectContaining({ isActive: true }));
     });
 
     it('should stop an active Alpha Signal bot and dispatch stop to SignalConsumerService', async () => {

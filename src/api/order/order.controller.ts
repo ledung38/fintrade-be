@@ -1,20 +1,6 @@
-import {
-  Body,
-  Delete,
-  Get,
-  Headers,
-  HttpStatus,
-  Param,
-  ParseIntPipe,
-  Post,
-  Query,
-  Req,
-} from '@nestjs/common';
+import { Body, Delete, Get, Headers, HttpStatus, Param, ParseIntPipe, Post, Query, Req } from '@nestjs/common';
 import { ApiHeader, ApiOperation } from '@nestjs/swagger';
-import {
-  ApiHandleResponse,
-  ApiPaginatedResponse,
-} from 'src/decorator/api.decorator';
+import { ApiHandleResponse, ApiPaginatedResponse } from 'src/decorator/api.decorator';
 import { IsAuthController } from 'src/decorator/auth.decorator';
 import { RequestAuth } from 'src/dto/common-request.dto';
 import { CreateOrderDto } from 'src/dto/order-dto/create-order.dto';
@@ -22,7 +8,7 @@ import { GetOrdersDto, OrderResponseDto } from 'src/dto/order-dto/get-orders.dto
 import { OrderRabbitmqService } from './order-rabbitmq.service';
 import { OrderService } from './order.service';
 
-@IsAuthController('orders', 'Orders & RabbitMQ Processing', true)
+@IsAuthController('orders', 'Orders & RabbitMQ Processing', true, false)
 export class OrderController {
   constructor(
     private readonly orderService: OrderService,
@@ -33,8 +19,7 @@ export class OrderController {
   @ApiHeader({
     name: 'Idempotency-Key',
     required: true,
-    description:
-      'Khóa duy nhất (UUID) cho mỗi lần đặt lệnh để chống click đúp / retry trùng lặp',
+    description: 'Khóa duy nhất (UUID) cho mỗi lần đặt lệnh để chống click đúp / retry trùng lặp',
     example: 'ord-550e8400-e29b-41d4-a716-446655440000',
   })
   @ApiOperation({
@@ -52,11 +37,7 @@ export class OrderController {
     @Headers('idempotency-key') idempotencyKey: string,
     @Body() body: CreateOrderDto,
   ) {
-    return await this.orderService.createOrder(
-      req.user.userId,
-      idempotencyKey,
-      body,
-    );
+    return await this.orderService.createOrder(req.user.userId, idempotencyKey, body);
   }
 
   @Get('/')
@@ -94,10 +75,7 @@ export class OrderController {
     summary: 'Get order detail by id',
     type: OrderResponseDto,
   })
-  async getOrderById(
-    @Req() req: RequestAuth,
-    @Param('id', ParseIntPipe) id: number,
-  ) {
+  async getOrderById(@Req() req: RequestAuth, @Param('id', ParseIntPipe) id: number) {
     return await this.orderService.getOrderById(req.user.userId, id);
   }
 
@@ -111,10 +89,7 @@ export class OrderController {
     summary: 'Cancel open order and unlock balance',
     type: OrderResponseDto,
   })
-  async cancelOrder(
-    @Req() req: RequestAuth,
-    @Param('id', ParseIntPipe) id: number,
-  ) {
+  async cancelOrder(@Req() req: RequestAuth, @Param('id', ParseIntPipe) id: number) {
     return await this.orderService.cancelOrder(req.user.userId, id);
   }
 }

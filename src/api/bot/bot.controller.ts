@@ -1,15 +1,4 @@
-import {
-  Body,
-  Delete,
-  Get,
-  HttpStatus,
-  Param,
-  ParseIntPipe,
-  Patch,
-  Post,
-  Query,
-  Req,
-} from '@nestjs/common';
+import { Body, Delete, Get, HttpStatus, Param, ParseIntPipe, Patch, Post, Query, Req } from '@nestjs/common';
 import { ApiOperation } from '@nestjs/swagger';
 import { ExecutionModeEnum } from 'src/constant/trading.enum';
 import { ApiHandleResponse } from 'src/decorator/api.decorator';
@@ -39,11 +28,7 @@ function parseExecutionMode(raw?: string): ExecutionModeEnum {
   return ExecutionModeEnum.PAPER;
 }
 
-@IsAuthController(
-  'bots',
-  'Automated Trading Bots (Grid & External Alpha Signals)',
-  false,
-)
+@IsAuthController('bots', 'Automated Trading Bots (Grid & External Alpha Signals)', true, false)
 export class BotController {
   constructor(
     private readonly botService: BotService,
@@ -62,7 +47,7 @@ export class BotController {
     httpStatus: HttpStatus.CREATED,
   })
   async createBot(@Body() dto: CreateBotDto, @Req() req: RequestAuth) {
-    const userId = req.user?.userId || 1;
+    const userId = req.user.userId;
     return await this.botService.createBot(userId, dto);
   }
 
@@ -76,14 +61,13 @@ export class BotController {
     httpStatus: HttpStatus.OK,
   })
   async getUserBots(@Req() req: RequestAuth) {
-    const userId = req.user?.userId || 1;
+    const userId = req.user.userId;
     return await this.botService.getUserBots(userId);
   }
 
   @Get('/signals/status')
   @ApiOperation({
-    summary:
-      'Giám sát trạng thái & độ trễ pipeline nhận tín hiệu Alpha từ Python Quant Worker',
+    summary: 'Giám sát trạng thái & độ trễ pipeline nhận tín hiệu Alpha từ Python Quant Worker',
   })
   @ApiHandleResponse({
     summary: 'Get alpha signal consumer status',
@@ -108,22 +92,17 @@ export class BotController {
     @Query('range') rangeRaw: string | undefined,
     @Req() req: RequestAuth,
   ) {
-    const userId = req.user?.userId || 1;
+    const userId = req.user.userId;
     const ids = (botIdsRaw || '')
       .split(',')
       .map((s) => Number(s.trim()))
       .filter((n) => Number.isInteger(n) && n > 0);
-    return await this.botAnalyticsService.compareBotsEquity(
-      userId,
-      ids,
-      parseRange(rangeRaw),
-    );
+    return await this.botAnalyticsService.compareBotsEquity(userId, ids, parseRange(rangeRaw));
   }
 
   @Get('/analytics/personal-equity')
   @ApiOperation({
-    summary:
-      'Lấy đường cong Equity / PnL / ROI% cá nhân (tách riêng Paper vs Live/Testnet) kèm benchmark BTCUSDT',
+    summary: 'Lấy đường cong Equity / PnL / ROI% cá nhân (tách riêng Paper vs Live/Testnet) kèm benchmark BTCUSDT',
   })
   @ApiHandleResponse({
     summary: 'Get personal equity history curve',
@@ -136,7 +115,7 @@ export class BotController {
     @Query('benchmark') benchmarkRaw: string | undefined,
     @Req() req: RequestAuth,
   ) {
-    const userId = req.user?.userId || 1;
+    const userId = req.user.userId;
     const includeBenchmark = benchmarkRaw !== 'false';
     return await this.botAnalyticsService.getPersonalEquityHistory(
       userId,
@@ -149,19 +128,15 @@ export class BotController {
   @Get('/:id/positions')
   @ApiOperation({
     summary: 'Lấy danh sách vị thế coin riêng của 1 bot (bot_position)',
-    description:
-      'Hiển thị sổ vị thế cô lập của bot kèm markPrice, giá trị USDT và Unrealized PnL tính bằng BigNumber',
+    description: 'Hiển thị sổ vị thế cô lập của bot kèm markPrice, giá trị USDT và Unrealized PnL tính bằng BigNumber',
   })
   @ApiHandleResponse({
     summary: 'Get isolated bot positions',
     type: Object,
     httpStatus: HttpStatus.OK,
   })
-  async getBotPositions(
-    @Param('id', ParseIntPipe) id: number,
-    @Req() req: RequestAuth,
-  ) {
-    const userId = req.user?.userId || 1;
+  async getBotPositions(@Param('id', ParseIntPipe) id: number, @Req() req: RequestAuth) {
+    const userId = req.user.userId;
     return await this.botService.getBotPositions(userId, id);
   }
 
@@ -179,7 +154,7 @@ export class BotController {
     @Query('limit') limitRaw: string | undefined,
     @Req() req: RequestAuth,
   ) {
-    const userId = req.user?.userId || 1;
+    const userId = req.user.userId;
     const parsedLimit = limitRaw ? Number(limitRaw) : 100;
     const limit = Number.isFinite(parsedLimit) ? parsedLimit : 100;
     return await this.botAnalyticsService.getBotTrades(userId, id, limit);
@@ -195,11 +170,8 @@ export class BotController {
     type: Object,
     httpStatus: HttpStatus.OK,
   })
-  async auditBotProfit(
-    @Param('id', ParseIntPipe) id: number,
-    @Req() req: RequestAuth,
-  ) {
-    const userId = req.user?.userId || 1;
+  async auditBotProfit(@Param('id', ParseIntPipe) id: number, @Req() req: RequestAuth) {
+    const userId = req.user.userId;
     return await this.botAnalyticsService.auditBotProfit(userId, id);
   }
 
@@ -219,14 +191,9 @@ export class BotController {
     @Query('benchmark') benchmarkRaw: string | undefined,
     @Req() req: RequestAuth,
   ) {
-    const userId = req.user?.userId || 1;
+    const userId = req.user.userId;
     const includeBenchmark = benchmarkRaw === 'true';
-    return await this.botAnalyticsService.getBotEquityHistory(
-      userId,
-      id,
-      parseRange(rangeRaw),
-      includeBenchmark,
-    );
+    return await this.botAnalyticsService.getBotEquityHistory(userId, id, parseRange(rangeRaw), includeBenchmark);
   }
 
   @Get('/:id')
@@ -238,11 +205,8 @@ export class BotController {
     type: Object,
     httpStatus: HttpStatus.OK,
   })
-  async getBotById(
-    @Param('id', ParseIntPipe) id: number,
-    @Req() req: RequestAuth,
-  ) {
-    const userId = req.user?.userId || 1;
+  async getBotById(@Param('id', ParseIntPipe) id: number, @Req() req: RequestAuth) {
+    const userId = req.user.userId;
     return await this.botService.getBotById(userId, id);
   }
 
@@ -257,30 +221,23 @@ export class BotController {
     type: Object,
     httpStatus: HttpStatus.OK,
   })
-  async startBot(
-    @Param('id', ParseIntPipe) id: number,
-    @Req() req: RequestAuth,
-  ) {
-    const userId = req.user?.userId || 1;
+  async startBot(@Param('id', ParseIntPipe) id: number, @Req() req: RequestAuth) {
+    const userId = req.user.userId;
     return await this.botService.startBot(userId, id);
   }
 
   @Patch('/:id/stop')
   @ApiOperation({
     summary: 'Tạm dừng bot (Stop)',
-    description:
-      'Hủy toàn bộ lệnh đang treo (Grid) hoặc ngưng nhận tín hiệu (Alpha Signal)',
+    description: 'Hủy toàn bộ lệnh đang treo (Grid) hoặc ngưng nhận tín hiệu (Alpha Signal)',
   })
   @ApiHandleResponse({
     summary: 'Stop bot',
     type: Object,
     httpStatus: HttpStatus.OK,
   })
-  async stopBot(
-    @Param('id', ParseIntPipe) id: number,
-    @Req() req: RequestAuth,
-  ) {
-    const userId = req.user?.userId || 1;
+  async stopBot(@Param('id', ParseIntPipe) id: number, @Req() req: RequestAuth) {
+    const userId = req.user.userId;
     return await this.botService.stopBot(userId, id);
   }
 
@@ -293,11 +250,8 @@ export class BotController {
     type: Object,
     httpStatus: HttpStatus.OK,
   })
-  async deleteBot(
-    @Param('id', ParseIntPipe) id: number,
-    @Req() req: RequestAuth,
-  ) {
-    const userId = req.user?.userId || 1;
+  async deleteBot(@Param('id', ParseIntPipe) id: number, @Req() req: RequestAuth) {
+    const userId = req.user.userId;
     await this.botService.deleteBot(userId, id);
     return { success: true };
   }

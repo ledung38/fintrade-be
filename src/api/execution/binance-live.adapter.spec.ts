@@ -32,9 +32,7 @@ describe('Live Execution Layer (AES-256-GCM Crypto & BinanceLiveExecutionAdapter
     });
 
     it('masks API keys safely without exposing middle characters', () => {
-      expect(cryptoService.maskApiKey('ABCDEF1234567890WXYZ')).toBe(
-        'ABCD••••WXYZ',
-      );
+      expect(cryptoService.maskApiKey('ABCDEF1234567890WXYZ')).toBe('ABCD••••WXYZ');
     });
   });
 
@@ -94,11 +92,7 @@ describe('Live Execution Layer (AES-256-GCM Crypto & BinanceLiveExecutionAdapter
     });
 
     it('blocks orders when Emergency Kill Switch is active, max notional exceeded, or env mismatches', async () => {
-      const killSwitchRes = await adapter.placeOrder(
-        baseOrder,
-        { ...baseCred, killSwitchEnabled: true },
-        '95000.00',
-      );
+      const killSwitchRes = await adapter.placeOrder(baseOrder, { ...baseCred, killSwitchEnabled: true }, '95000.00');
       expect(killSwitchRes.status).toBe(OrderStatusEnum.REJECTED);
       expect(killSwitchRes.rejectReason).toContain('KILL_SWITCH_ACTIVE');
 
@@ -120,28 +114,26 @@ describe('Live Execution Layer (AES-256-GCM Crypto & BinanceLiveExecutionAdapter
     });
 
     it('sends signed POST /api/v3/order with ROUND_DOWN precision and parses fills & avgFillPrice', async () => {
-      const postSpy = jest
-        .spyOn((adapter as any).httpClient, 'post')
-        .mockResolvedValue({
-          data: {
-            symbol: 'BTCUSDT',
-            orderId: 987654321,
-            clientOrderId: 'ord-abc-123456',
-            status: 'FILLED',
-            origQty: '0.01567',
-            executedQty: '0.01567',
-            cummulativeQuoteQty: '1488.65000000',
-            fills: [
-              {
-                price: '95000.00',
-                qty: '0.01567',
-                commission: '0.00001567',
-                commissionAsset: 'BTC',
-                tradeId: 555001,
-              },
-            ],
-          },
-        });
+      const postSpy = jest.spyOn((adapter as any).httpClient, 'post').mockResolvedValue({
+        data: {
+          symbol: 'BTCUSDT',
+          orderId: 987654321,
+          clientOrderId: 'ord-abc-123456',
+          status: 'FILLED',
+          origQty: '0.01567',
+          executedQty: '0.01567',
+          cummulativeQuoteQty: '1488.65000000',
+          fills: [
+            {
+              price: '95000.00',
+              qty: '0.01567',
+              commission: '0.00001567',
+              commissionAsset: 'BTC',
+              tradeId: 555001,
+            },
+          ],
+        },
+      });
 
       const res = await adapter.placeOrder(baseOrder, baseCred, '95000.00');
 
@@ -164,29 +156,23 @@ describe('Live Execution Layer (AES-256-GCM Crypto & BinanceLiveExecutionAdapter
     });
 
     it('performs Idempotency Recovery via GET /api/v3/order when POST times out', async () => {
-      jest
-        .spyOn((adapter as any).httpClient, 'post')
-        .mockRejectedValue(new Error('ETIMEDOUT'));
-      const getSpy = jest
-        .spyOn((adapter as any).httpClient, 'get')
-        .mockResolvedValue({
-          data: {
-            symbol: 'BTCUSDT',
-            orderId: 987654322,
-            clientOrderId: 'ord-abc-123456',
-            status: 'FILLED',
-            origQty: '0.01567',
-            executedQty: '0.01567',
-            cummulativeQuoteQty: '1488.65000000',
-          },
-        });
+      jest.spyOn((adapter as any).httpClient, 'post').mockRejectedValue(new Error('ETIMEDOUT'));
+      const getSpy = jest.spyOn((adapter as any).httpClient, 'get').mockResolvedValue({
+        data: {
+          symbol: 'BTCUSDT',
+          orderId: 987654322,
+          clientOrderId: 'ord-abc-123456',
+          status: 'FILLED',
+          origQty: '0.01567',
+          executedQty: '0.01567',
+          cummulativeQuoteQty: '1488.65000000',
+        },
+      });
 
       const res = await adapter.placeOrder(baseOrder, baseCred, '95000.00');
 
       expect(getSpy).toHaveBeenCalledTimes(1);
-      expect(getSpy.mock.calls[0][0]).toContain(
-        'origClientOrderId=ord-abc-123456',
-      );
+      expect(getSpy.mock.calls[0][0]).toContain('origClientOrderId=ord-abc-123456');
       expect(res.status).toBe(OrderStatusEnum.FILLED);
       expect(res.exchangeOrderId).toBe('987654322');
     });

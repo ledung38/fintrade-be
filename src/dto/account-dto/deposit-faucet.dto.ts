@@ -1,8 +1,5 @@
 import { Matches } from 'class-validator';
-import {
-  IsSwaggerFinancialDecimal,
-  IsSwaggerString,
-} from 'src/decorator/swagger.decorator';
+import { IsSwaggerFinancialDecimal, IsSwaggerString } from 'src/decorator/swagger.decorator';
 
 export class DepositFaucetDto {
   @IsSwaggerString({

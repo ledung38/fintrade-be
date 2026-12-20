@@ -58,8 +58,8 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Install test dependency (numpy)
-        run: pip install --no-cache-dir numpy
+      - name: Install test dependencies (numpy, requests)
+        run: pip install --no-cache-dir numpy requests
 
       - name: Run Python unit tests
         working-directory: quant-worker

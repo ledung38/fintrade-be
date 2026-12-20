@@ -35,6 +35,33 @@ export class MarketCandle {
   @Column({ name: 'volume', type: 'numeric', precision: 28, scale: 8 })
   volume: string;
 
+  @Column({
+    name: 'quote_volume',
+    type: 'numeric',
+    precision: 28,
+    scale: 8,
+    default: '0.00000000',
+  })
+  quoteVolume: string;
+
+  @Column({
+    name: 'taker_buy_volume',
+    type: 'numeric',
+    precision: 28,
+    scale: 8,
+    default: '0.00000000',
+  })
+  takerBuyVolume: string;
+
+  @Column({
+    name: 'taker_buy_quote_volume',
+    type: 'numeric',
+    precision: 28,
+    scale: 8,
+    default: '0.00000000',
+  })
+  takerBuyQuoteVolume: string;
+
   @Column({ name: 'trades_count', type: 'int', default: 0 })
   tradesCount: number;
 

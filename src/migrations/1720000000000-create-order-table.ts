@@ -1,18 +1,7 @@
 import { EntityNameConst } from 'src/constant/entity-name';
 import { MigrationConst } from 'src/constant/migration';
-import {
-  CurrencyEnum,
-  OrderSideEnum,
-  OrderStatusEnum,
-  OrderTypeEnum,
-} from 'src/constant/trading.enum';
-import {
-  MigrationInterface,
-  QueryRunner,
-  Table,
-  TableForeignKey,
-  TableIndex,
-} from 'typeorm';
+import { CurrencyEnum, OrderSideEnum, OrderStatusEnum, OrderTypeEnum } from 'src/constant/trading.enum';
+import { MigrationInterface, QueryRunner, Table, TableForeignKey, TableIndex } from 'typeorm';
 
 export class CreateOrderTable1720000000000 implements MigrationInterface {
   private orderTable = new Table({

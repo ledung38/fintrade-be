@@ -10,12 +10,7 @@ import { OrderController } from './order.controller';
 import { OrderService } from './order.service';
 
 @Module({
-  imports: [
-    TypeOrmModule.forFeature([Order, Trade]),
-    AccountModule,
-    MarketModule,
-    ExecutionModule,
-  ],
+  imports: [TypeOrmModule.forFeature([Order, Trade]), AccountModule, MarketModule, ExecutionModule],
   controllers: [OrderController],
   providers: [OrderRabbitmqService, OrderService],
   exports: [OrderService, OrderRabbitmqService],

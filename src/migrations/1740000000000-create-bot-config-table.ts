@@ -1,13 +1,7 @@
 import { EntityNameConst } from 'src/constant/entity-name';
 import { MigrationConst } from 'src/constant/migration';
 import { BotTypeEnum } from 'src/constant/trading.enum';
-import {
-  MigrationInterface,
-  QueryRunner,
-  Table,
-  TableForeignKey,
-  TableIndex,
-} from 'typeorm';
+import { MigrationInterface, QueryRunner, Table, TableForeignKey, TableIndex } from 'typeorm';
 
 export class CreateBotConfigTable1740000000000 implements MigrationInterface {
   private botConfigTable = new Table({
