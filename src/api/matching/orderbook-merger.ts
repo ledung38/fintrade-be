@@ -1,8 +1,5 @@
 import BigNumber from 'bignumber.js';
-import {
-  OrderBookDepth,
-  OrderBookLevel,
-} from './matching.interface';
+import { OrderBookDepth, OrderBookLevel } from './matching.interface';
 
 export interface ExternalDepthLevel {
   price: string;
@@ -23,10 +20,7 @@ interface LevelAccumulator {
   orderCount: number;
 }
 
-function accumulateSide(
-  internalLevels: OrderBookLevel[],
-  externalLevels: ExternalDepthLevel[],
-): LevelAccumulator[] {
+function accumulateSide(internalLevels: OrderBookLevel[], externalLevels: ExternalDepthLevel[]): LevelAccumulator[] {
   const byPrice = new Map<string, LevelAccumulator>();
 
   for (const lvl of externalLevels) {
@@ -87,9 +81,7 @@ function toOrderBookLevel(acc: LevelAccumulator): OrderBookLevel {
 /**
  * Chuẩn hóa sổ lệnh Internal-only với đầy đủ field `internalQuantity` / `externalQuantity`
  */
-export function formatInternalOrderBookDepth(
-  internalDepth: OrderBookDepth,
-): OrderBookDepth {
+export function formatInternalOrderBookDepth(internalDepth: OrderBookDepth): OrderBookDepth {
   return {
     symbol: internalDepth.symbol,
     bids: internalDepth.bids.map((lvl) => ({
@@ -120,10 +112,7 @@ export function mergeOrderBookDepth(
   externalDepth: ExternalDepthSnapshot | null | undefined,
   limit = 20,
 ): OrderBookDepth {
-  if (
-    !externalDepth ||
-    (externalDepth.bids.length === 0 && externalDepth.asks.length === 0)
-  ) {
+  if (!externalDepth || (externalDepth.bids.length === 0 && externalDepth.asks.length === 0)) {
     return {
       ...formatInternalOrderBookDepth(internalDepth),
       source: 'merged',

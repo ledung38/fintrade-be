@@ -1,8 +1,4 @@
-import {
-  ExchangeEnvironmentEnum,
-  ExecutionModeEnum,
-  OrderStatusEnum,
-} from 'src/constant/trading.enum';
+import { ExchangeEnvironmentEnum, ExecutionModeEnum, OrderStatusEnum } from 'src/constant/trading.enum';
 import { Order } from 'src/entities/order.entity';
 
 export interface DecryptedExchangeCredential {
@@ -81,12 +77,6 @@ export interface IExecutionAdapter {
     credential: DecryptedExchangeCredential,
     referencePrice?: string,
   ): Promise<ExecutionOrderResult>;
-  cancelOrder(
-    order: Order,
-    credential: DecryptedExchangeCredential,
-  ): Promise<ExecutionCancelResult>;
-  queryOrder(
-    order: Order,
-    credential: DecryptedExchangeCredential,
-  ): Promise<ExecutionOrderResult>;
+  cancelOrder(order: Order, credential: DecryptedExchangeCredential): Promise<ExecutionCancelResult>;
+  queryOrder(order: Order, credential: DecryptedExchangeCredential): Promise<ExecutionOrderResult>;
 }

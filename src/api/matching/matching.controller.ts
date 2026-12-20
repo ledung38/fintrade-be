@@ -1,10 +1,4 @@
-import {
-  Get,
-  HttpStatus,
-  Param,
-  Query,
-  Req,
-} from '@nestjs/common';
+import { Get, HttpStatus, Param, Query, Req } from '@nestjs/common';
 import { ApiOperation, ApiQuery } from '@nestjs/swagger';
 import { ApiHandleResponse } from 'src/decorator/api.decorator';
 import { IsAuthController } from 'src/decorator/auth.decorator';
@@ -45,13 +39,8 @@ export class MatchingController {
     @Query('limit') limit?: number,
     @Query('source') source?: string,
   ): Promise<OrderBookDepth> {
-    const resolvedSource: OrderBookSource =
-      source === 'internal' ? 'internal' : 'merged';
-    return await this.matchingService.getOrderBookDepthWithFallback(
-      symbol,
-      limit ? Number(limit) : 20,
-      resolvedSource,
-    );
+    const resolvedSource: OrderBookSource = source === 'internal' ? 'internal' : 'merged';
+    return await this.matchingService.getOrderBookDepthWithFallback(symbol, limit ? Number(limit) : 20, resolvedSource);
   }
 
   @Get('/trades/:symbol')
@@ -70,14 +59,8 @@ export class MatchingController {
     type: Object,
     httpStatus: HttpStatus.OK,
   })
-  async getRecentTrades(
-    @Param('symbol') symbol: string,
-    @Query('limit') limit?: number,
-  ) {
-    return this.matchingService.getRecentTrades(
-      symbol,
-      limit ? Number(limit) : 50,
-    );
+  async getRecentTrades(@Param('symbol') symbol: string, @Query('limit') limit?: number) {
+    return this.matchingService.getRecentTrades(symbol, limit ? Number(limit) : 50);
   }
 
   @Get('/my-trades')
@@ -96,14 +79,8 @@ export class MatchingController {
     type: Object,
     httpStatus: HttpStatus.OK,
   })
-  async getMyTrades(
-    @Req() req: RequestAuth,
-    @Query('limit') limit?: number,
-  ) {
+  async getMyTrades(@Req() req: RequestAuth, @Query('limit') limit?: number) {
     const userId = req.user?.userId || 1; // Default sandbox user
-    return this.matchingService.getUserTrades(
-      userId,
-      limit ? Number(limit) : 50,
-    );
+    return this.matchingService.getUserTrades(userId, limit ? Number(limit) : 50);
   }
 }

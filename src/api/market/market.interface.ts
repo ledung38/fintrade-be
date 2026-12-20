@@ -1,23 +1,16 @@
 export interface MarketTick {
-  symbol: string;        // e.g. 'BTCUSDT'
-  price: string;         // e.g. '68500.25'
-  quantity: string;      // e.g. '0.04500000'
-  timestamp: number;     // epoch ms
-  tradeId: string;       // e.g. '123456789'
+  symbol: string; // e.g. 'BTCUSDT'
+  price: string; // e.g. '68500.25'
+  quantity: string; // e.g. '0.04500000'
+  timestamp: number; // epoch ms
+  tradeId: string; // e.g. '123456789'
   isBuyerMaker: boolean; // true: Sell order triggered, false: Buy order triggered
 }
 
 export type KlineInterval = '1m' | '5m' | '15m' | '1h' | '4h' | '1d';
 export type CandleInterval = '1s' | KlineInterval;
 
-export const KLINE_INTERVALS: KlineInterval[] = [
-  '1m',
-  '5m',
-  '15m',
-  '1h',
-  '4h',
-  '1d',
-];
+export const KLINE_INTERVALS: KlineInterval[] = ['1m', '5m', '15m', '1h', '4h', '1d'];
 
 export const KLINE_INTERVAL_MS: Record<KlineInterval, number> = {
   '1m': 60 * 1000,
@@ -31,16 +24,16 @@ export const KLINE_INTERVAL_MS: Record<KlineInterval, number> = {
 export interface Candlestick {
   symbol: string;
   interval: CandleInterval;
-  openTime: number;      // Epoch ms mở nến
-  closeTime: number;     // Epoch ms đóng nến
+  openTime: number; // Epoch ms mở nến
+  closeTime: number; // Epoch ms đóng nến
   open: string;
   high: string;
   low: string;
   close: string;
   volume: string;
-  quoteVolume?: string;          // Khối lượng giao dịch quy đổi USDT (cột 7 Binance kline)
-  takerBuyVolume?: string;       // Khối lượng mua chủ động theo base asset (cột 9 Binance kline / WS k.V)
-  takerBuyQuoteVolume?: string;  // Khối lượng mua chủ động theo quote USDT (cột 10 Binance kline / WS k.Q)
+  quoteVolume?: string; // Khối lượng giao dịch quy đổi USDT (cột 7 Binance kline)
+  takerBuyVolume?: string; // Khối lượng mua chủ động theo base asset (cột 9 Binance kline / WS k.V)
+  takerBuyQuoteVolume?: string; // Khối lượng mua chủ động theo quote USDT (cột 10 Binance kline / WS k.Q)
   tradesCount: number;
   isClosed: boolean;
 }
@@ -53,13 +46,7 @@ export interface MarketSymbolInfo {
   quantityDecimals: number;
 }
 
-export type UniverseTierName =
-  | 'ALL'
-  | 'TOP10'
-  | 'TOP20'
-  | 'TOP30'
-  | 'TOP50'
-  | 'TOP100';
+export type UniverseTierName = 'ALL' | 'TOP10' | 'TOP20' | 'TOP30' | 'TOP50' | 'TOP100';
 
 export const UNIVERSE_TIER_LIMITS: Record<UniverseTierName, number | null> = {
   ALL: null,

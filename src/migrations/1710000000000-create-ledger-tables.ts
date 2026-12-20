@@ -1,18 +1,7 @@
 import { EntityNameConst } from 'src/constant/entity-name';
 import { MigrationConst } from 'src/constant/migration';
-import {
-  BalanceTypeEnum,
-  CurrencyEnum,
-  LedgerDirectionEnum,
-  LedgerReferenceTypeEnum,
-} from 'src/constant/trading.enum';
-import {
-  MigrationInterface,
-  QueryRunner,
-  Table,
-  TableForeignKey,
-  TableIndex,
-} from 'typeorm';
+import { BalanceTypeEnum, CurrencyEnum, LedgerDirectionEnum, LedgerReferenceTypeEnum } from 'src/constant/trading.enum';
+import { MigrationInterface, QueryRunner, Table, TableForeignKey, TableIndex } from 'typeorm';
 
 export class CreateLedgerTables1710000000000 implements MigrationInterface {
   private accountTable = new Table({
@@ -123,4 +112,3 @@ export class CreateLedgerTables1710000000000 implements MigrationInterface {
     await queryRunner.dropTable(EntityNameConst.ACCOUNT, true);
   }
 }
-

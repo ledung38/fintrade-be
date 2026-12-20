@@ -44,4 +44,3 @@ export class Account extends AbstractTimeEntity {
   @OneToMany(() => LedgerEntry, (entry) => entry.account)
   ledgerEntries: LedgerEntry[];
 }
-

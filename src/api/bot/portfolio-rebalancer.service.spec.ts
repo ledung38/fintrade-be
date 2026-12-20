@@ -44,9 +44,7 @@ describe('PortfolioRebalancerService (Multi-Asset Portfolio Engine)', () => {
       ...overrides,
     }) as unknown as BotConfig;
 
-  const makePayload = (
-    overrides: Partial<TargetPortfolioPayload> = {},
-  ): TargetPortfolioPayload => {
+  const makePayload = (overrides: Partial<TargetPortfolioPayload> = {}): TargetPortfolioPayload => {
     const now = Date.now();
     return {
       rebalanceId: `combo_spot_v1:TOP30:1h:${now - 3600_000}`,
@@ -138,9 +136,7 @@ describe('PortfolioRebalancerService (Multi-Asset Portfolio Engine)', () => {
     mockCandleAggregator = {
       getLatestPrice: jest.fn().mockImplementation((sym: string) => {
         const px = priceBook[sym.toUpperCase()];
-        return px
-          ? { symbol: sym.toUpperCase(), price: px, timestamp: Date.now() }
-          : null;
+        return px ? { symbol: sym.toUpperCase(), price: px, timestamp: Date.now() } : null;
       }),
       getSymbolInfo: jest.fn().mockImplementation((sym: string) => ({
         symbol: sym.toUpperCase(),
@@ -149,9 +145,11 @@ describe('PortfolioRebalancerService (Multi-Asset Portfolio Engine)', () => {
         priceDecimals: 2,
         quantityDecimals: sym === 'BTCUSDT' ? 5 : 3,
       })),
-      getSupportedSymbols: jest.fn().mockReturnValue([
-        { symbol: 'BTCUSDT', baseCurrency: 'BTC', quoteCurrency: 'USDT', priceDecimals: 2, quantityDecimals: 5 },
-      ]),
+      getSupportedSymbols: jest
+        .fn()
+        .mockReturnValue([
+          { symbol: 'BTCUSDT', baseCurrency: 'BTC', quoteCurrency: 'USDT', priceDecimals: 2, quantityDecimals: 5 },
+        ]),
     };
 
     mockUniverseService = {
@@ -206,25 +204,13 @@ describe('PortfolioRebalancerService (Multi-Asset Portfolio Engine)', () => {
       await service.startBot(makeBot());
 
       expect(mockBinanceIngestion.syncDemandKlineTargets).toHaveBeenCalledTimes(1);
-      const passedMap =
-        mockBinanceIngestion.syncDemandKlineTargets.mock.calls[0][0] as Map<
-          string,
-          Set<string>
-        >;
-      expect(Array.from(passedMap.keys())).toEqual([
-        'BTCUSDT',
-        'ETHUSDT',
-        'ZECUSDT',
-      ]);
+      const passedMap = mockBinanceIngestion.syncDemandKlineTargets.mock.calls[0][0] as Map<string, Set<string>>;
+      expect(Array.from(passedMap.keys())).toEqual(['BTCUSDT', 'ETHUSDT', 'ZECUSDT']);
       expect(passedMap.get('ZECUSDT')?.has('1h')).toBe(true);
 
       await service.stopBot(11);
       expect(mockBinanceIngestion.syncDemandKlineTargets).toHaveBeenCalledTimes(2);
-      const clearedMap =
-        mockBinanceIngestion.syncDemandKlineTargets.mock.calls[1][0] as Map<
-          string,
-          Set<string>
-        >;
+      const clearedMap = mockBinanceIngestion.syncDemandKlineTargets.mock.calls[1][0] as Map<string, Set<string>>;
       expect(clearedMap.size).toBe(0);
     });
   });
@@ -285,9 +271,7 @@ describe('PortfolioRebalancerService (Multi-Asset Portfolio Engine)', () => {
       });
 
       // Lệnh #2 và #3 là BUY BTCUSDT (+0.03) và BUY ZECUSDT (+100)
-      const buyCalls = mockOrderService.createOrder.mock.calls
-        .slice(1)
-        .map((c) => c[2]);
+      const buyCalls = mockOrderService.createOrder.mock.calls.slice(1).map((c) => c[2]);
       expect(buyCalls).toEqual(
         expect.arrayContaining([
           {
@@ -372,9 +356,7 @@ describe('PortfolioRebalancerService (Multi-Asset Portfolio Engine)', () => {
       await service.startBot(makeBot());
       await service.handleRebalance(
         makePayload({
-          allocations: [
-            { symbol: 'BTCUSDT', weight: '0.50000000', refPrice: '100000.00' },
-          ],
+          allocations: [{ symbol: 'BTCUSDT', weight: '0.50000000', refPrice: '100000.00' }],
         }),
       );
 
@@ -445,9 +427,7 @@ describe('PortfolioRebalancerService (Multi-Asset Portfolio Engine)', () => {
       await service.handleRebalance(makePayload({ allocations: [] }));
 
       expect(mockOrderService.createOrder).toHaveBeenCalledTimes(1);
-      expect(mockOrderService.createOrder.mock.calls[0][2].quantity).toBe(
-        '1.00000000',
-      );
+      expect(mockOrderService.createOrder.mock.calls[0][2].quantity).toBe('1.00000000');
 
       // Vị thế 3.0 ETH của Bot #22 hoàn toàn nguyên vẹn!
       const bot22Pos = positionsDb.find((p) => p.botId === 22);

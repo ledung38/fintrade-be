@@ -33,11 +33,7 @@ export type OrderEventRoutingKey =
   | 'order.live_updated'
   | 'trade.executed';
 
-export type BotEventRoutingKey =
-  | 'bot.status'
-  | 'bot.position.updated'
-  | 'bot.equity.snapshot'
-  | 'bot.execution';
+export type BotEventRoutingKey = 'bot.status' | 'bot.position.updated' | 'bot.equity.snapshot' | 'bot.execution';
 
 export interface OrderDomainEvent {
   event: OrderEventRoutingKey;

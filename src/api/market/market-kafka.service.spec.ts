@@ -1,7 +1,4 @@
-import {
-  MarketKafkaService,
-  getPartitionForSymbol,
-} from './market-kafka.service';
+import { MarketKafkaService, getPartitionForSymbol } from './market-kafka.service';
 import { Candlestick, MarketTick } from './market.interface';
 
 describe('MarketKafkaService & Partitioning Logic', () => {

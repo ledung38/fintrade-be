@@ -1,9 +1,4 @@
-import {
-  Injectable,
-  Logger,
-  OnModuleDestroy,
-  OnModuleInit,
-} from '@nestjs/common';
+import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { Kafka, Producer, logLevel } from 'kafkajs';
 import { ENV } from 'src/config/environment';
 import { Candlestick, MarketTick } from './market.interface';
@@ -88,9 +83,7 @@ export class MarketKafkaService implements OnModuleInit, OnModuleDestroy {
     try {
       await this.producer.connect();
       this.isConnected = true;
-      this.logger.log(
-        `Kafka Producer successfully connected to [${ENV.KAFKA.BROKERS.join(', ')}]`,
-      );
+      this.logger.log(`Kafka Producer successfully connected to [${ENV.KAFKA.BROKERS.join(', ')}]`);
       return true;
     } catch (error) {
       this.isConnected = false;
@@ -162,4 +155,3 @@ export class MarketKafkaService implements OnModuleInit, OnModuleDestroy {
     };
   }
 }
-

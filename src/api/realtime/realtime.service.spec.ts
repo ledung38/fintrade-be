@@ -23,10 +23,7 @@ describe('RealtimeService (Centrifugo HTTP Publisher & JWT Tokens)', () => {
       expect(res.userId).toBe(101);
       expect(res.expiresIn).toBe(3600);
 
-      const decoded = jwt.verify(
-        res.token,
-        ENV.CENTRIFUGO.TOKEN_SECRET,
-      ) as jwt.JwtPayload;
+      const decoded = jwt.verify(res.token, ENV.CENTRIFUGO.TOKEN_SECRET) as jwt.JwtPayload;
 
       expect(decoded.sub).toBe('101');
       expect(decoded.exp).toBeGreaterThan(Math.floor(Date.now() / 1000));
@@ -39,10 +36,7 @@ describe('RealtimeService (Centrifugo HTTP Publisher & JWT Tokens)', () => {
       expect(res.channel).toBe('personal:101');
       expect(res.userId).toBe(101);
 
-      const decoded = jwt.verify(
-        res.token,
-        ENV.CENTRIFUGO.TOKEN_SECRET,
-      ) as jwt.JwtPayload;
+      const decoded = jwt.verify(res.token, ENV.CENTRIFUGO.TOKEN_SECRET) as jwt.JwtPayload;
 
       expect(decoded.sub).toBe('101');
       expect(decoded.channel).toBe('personal:101');

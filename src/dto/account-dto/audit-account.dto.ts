@@ -37,4 +37,3 @@ export class AuditAccountResponse {
   @ApiProperty()
   auditedAt: Date;
 }
-

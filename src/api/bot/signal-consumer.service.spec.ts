@@ -1,9 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-import {
-  BotTypeEnum,
-  OrderSideEnum,
-  OrderTypeEnum,
-} from 'src/constant/trading.enum';
+import { BotTypeEnum, OrderSideEnum, OrderTypeEnum } from 'src/constant/trading.enum';
 import { BotConfig } from 'src/entities/bot-config.entity';
 import { TradingSignalPayload } from './bot.interface';
 import { SignalConsumerService } from './signal-consumer.service';
@@ -33,9 +29,7 @@ describe('SignalConsumerService (Python Alpha Signal -> NestJS Execution)', () =
       ...overrides,
     }) as unknown as BotConfig;
 
-  const makeSignal = (
-    overrides: Partial<TradingSignalPayload> = {},
-  ): TradingSignalPayload => {
+  const makeSignal = (overrides: Partial<TradingSignalPayload> = {}): TradingSignalPayload => {
     const now = 1795478701000;
     return {
       signalId: 'ALPHA_CONFLUENCE_01:BTCUSDT:5m:1795478400000',
@@ -128,9 +122,7 @@ describe('SignalConsumerService (Python Alpha Signal -> NestJS Execution)', () =
 
   it('should ACK and isolate insufficient balance errors without poisoning the queue', async () => {
     await service.startBot(makeBot());
-    mockOrderService.createOrder.mockRejectedValueOnce(
-      new BadRequestException('INSUFFICIENT_AVAILABLE_BALANCE'),
-    );
+    mockOrderService.createOrder.mockRejectedValueOnce(new BadRequestException('INSUFFICIENT_AVAILABLE_BALANCE'));
 
     const signal = makeSignal();
     const res = await service.handleSignal(signal, signal.candleCloseTime + 1000);

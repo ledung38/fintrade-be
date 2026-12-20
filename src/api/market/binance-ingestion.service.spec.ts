@@ -27,12 +27,7 @@ describe('BinanceIngestionService (@trade & @kline_<interval> Combined Stream)',
       sendCandle: jest.fn().mockResolvedValue(undefined),
     };
 
-    service = new BinanceIngestionService(
-      mockAggregator,
-      mockStore,
-      mockBackfill,
-      mockKafka,
-    );
+    service = new BinanceIngestionService(mockAggregator, mockStore, mockBackfill, mockKafka);
   });
 
   it('should subscribe to !miniTicker@arr, @trade, and all configured @kline intervals for each symbol', () => {
@@ -73,13 +68,7 @@ describe('BinanceIngestionService (@trade & @kline_<interval> Combined Stream)',
     service.handleMessage(Buffer.from(msg));
 
     expect(mockAggregator.updateReferencePrice).toHaveBeenCalledTimes(1);
-    expect(mockAggregator.updateReferencePrice).toHaveBeenCalledWith(
-      'ZECUSDT',
-      '48.25',
-      ts,
-      'mini_ticker',
-      '12345',
-    );
+    expect(mockAggregator.updateReferencePrice).toHaveBeenCalledWith('ZECUSDT', '48.25', ts, 'mini_ticker', '12345');
     expect(service.getStatus().totalMiniTickerBatchesReceived).toBe(1);
   });
 

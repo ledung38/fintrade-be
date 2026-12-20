@@ -1,18 +1,8 @@
-import {
-  BadRequestException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import BigNumber from 'bignumber.js';
-import {
-  ExchangeEnvironmentEnum,
-  ExecutionModeEnum,
-} from 'src/constant/trading.enum';
-import {
-  CreateExchangeCredentialDto,
-  UpdateCredentialRiskDto,
-} from 'src/dto/execution-dto/exchange-credential.dto';
+import { ExchangeEnvironmentEnum, ExecutionModeEnum } from 'src/constant/trading.enum';
+import { CreateExchangeCredentialDto, UpdateCredentialRiskDto } from 'src/dto/execution-dto/exchange-credential.dto';
 import { ExchangeCredential } from 'src/entities/exchange-credential.entity';
 import { Repository } from 'typeorm';
 import { BinanceLiveExecutionAdapter } from './binance-live.adapter';
@@ -70,27 +60,20 @@ export class ExchangeCredentialService {
       isActive: entity.isActive,
       maxOrderNotionalUsdt: entity.maxOrderNotionalUsdt,
       killSwitchEnabled: entity.killSwitchEnabled,
-      lastVerifiedAt: entity.lastVerifiedAt
-        ? entity.lastVerifiedAt.toISOString()
-        : null,
+      lastVerifiedAt: entity.lastVerifiedAt ? entity.lastVerifiedAt.toISOString() : null,
       createdAt: entity.createdAt.toISOString(),
       updatedAt: entity.updatedAt.toISOString(),
     };
   }
 
-  async createCredential(
-    userId: number,
-    dto: CreateExchangeCredentialDto,
-  ): Promise<SanitizedExchangeCredential> {
+  async createCredential(userId: number, dto: CreateExchangeCredentialDto): Promise<SanitizedExchangeCredential> {
     const apiKey = dto.apiKey.trim();
     const apiSecret = dto.apiSecret.trim();
     if (apiKey.length < 8 || apiSecret.length < 8) {
       throw new BadRequestException('API Key và API Secret không hợp lệ');
     }
 
-    const maxNotional = dto.maxOrderNotionalUsdt
-      ? new BigNumber(dto.maxOrderNotionalUsdt).toFixed(8)
-      : '1000.00000000';
+    const maxNotional = dto.maxOrderNotionalUsdt ? new BigNumber(dto.maxOrderNotionalUsdt).toFixed(8) : '1000.00000000';
     if (new BigNumber(maxNotional).isLessThanOrEqualTo(0)) {
       throw new BadRequestException('Hạn mức lệnh tối đa phải lớn hơn 0');
     }
@@ -113,9 +96,7 @@ export class ExchangeCredentialService {
     return this.sanitize(saved);
   }
 
-  async listUserCredentials(
-    userId: number,
-  ): Promise<SanitizedExchangeCredential[]> {
+  async listUserCredentials(userId: number): Promise<SanitizedExchangeCredential[]> {
     const list = await this.credentialRepo.find({
       where: { userId },
       order: { createdAt: 'DESC' },
@@ -179,9 +160,7 @@ export class ExchangeCredentialService {
       where: { id: credentialId, userId },
     });
     if (!cred) {
-      throw new NotFoundException(
-        `Không tìm thấy Exchange API Key #${credentialId}`,
-      );
+      throw new NotFoundException(`Không tìm thấy Exchange API Key #${credentialId}`);
     }
 
     if (expectedMode && expectedMode !== ExecutionModeEnum.PAPER) {
@@ -210,10 +189,7 @@ export class ExchangeCredentialService {
     };
   }
 
-  async verifyCredential(
-    userId: number,
-    credentialId: number,
-  ): Promise<VerifyCredentialResult> {
+  async verifyCredential(userId: number, credentialId: number): Promise<VerifyCredentialResult> {
     const decrypted = await this.getDecryptedCredential(userId, credentialId);
     let accountInfo: {
       canTrade: boolean;
@@ -221,23 +197,14 @@ export class ExchangeCredentialService {
       balances: BinanceLiveBalanceItem[];
     };
     try {
-      accountInfo =
-        await this.binanceLiveAdapter.verifyAccountAndBalances(decrypted);
+      accountInfo = await this.binanceLiveAdapter.verifyAccountAndBalances(decrypted);
     } catch (err) {
-      const msg =
-        err instanceof Error
-          ? err.message
-          : 'Không thể xác minh API Key với Binance';
-      throw new BadRequestException(
-        `Xác minh API Key (${decrypted.environment}) thất bại: ${msg}`,
-      );
+      const msg = err instanceof Error ? err.message : 'Không thể xác minh API Key với Binance';
+      throw new BadRequestException(`Xác minh API Key (${decrypted.environment}) thất bại: ${msg}`);
     }
 
     const verifiedAt = new Date();
-    await this.credentialRepo.update(
-      { id: credentialId },
-      { lastVerifiedAt: verifiedAt },
-    );
+    await this.credentialRepo.update({ id: credentialId }, { lastVerifiedAt: verifiedAt });
 
     // Cập nhật luôn RAM cache số dư cho Live Wallet View (tránh gọi trùng GET /api/v3/account)
     this.balanceCache.set(credentialId, {
@@ -289,8 +256,7 @@ export class ExchangeCredentialService {
 
     const fetchPromise = (async () => {
       try {
-        const info =
-          await this.binanceLiveAdapter.verifyAccountAndBalances(decrypted);
+        const info = await this.binanceLiveAdapter.verifyAccountAndBalances(decrypted);
         const payload = {
           credentialId,
           environment: decrypted.environment,

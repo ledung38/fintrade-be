@@ -17,10 +17,8 @@ export class PermissionGuard implements CanActivate {
 
   canActivate(context: ExecutionContext): boolean {
     const requiredPermission =
-      this.reflector.getAllAndOverride<AppAction>(PERMISSION_KEY, [
-        context.getHandler(),
-        context.getClass(),
-      ]) || (context.getHandler().name as AppAction);
+      this.reflector.getAllAndOverride<AppAction>(PERMISSION_KEY, [context.getHandler(), context.getClass()]) ||
+      (context.getHandler().name as AppAction);
 
     if (!requiredPermission) {
       return true;

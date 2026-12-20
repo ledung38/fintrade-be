@@ -1,9 +1,4 @@
-import {
-  CurrencyEnum,
-  OrderSideEnum,
-  OrderStatusEnum,
-  OrderTypeEnum,
-} from 'src/constant/trading.enum';
+import { CurrencyEnum, OrderSideEnum, OrderStatusEnum, OrderTypeEnum } from 'src/constant/trading.enum';
 import { Order } from 'src/entities/order.entity';
 import { Trade } from 'src/entities/trade.entity';
 import { MatchingService } from './matching.service';
@@ -28,9 +23,7 @@ describe('MatchingService (Matching Engine & Trade Settlement)', () => {
 
     mockTradeRepo = {
       find: jest.fn().mockResolvedValue([]),
-      save: jest.fn().mockImplementation((entity) =>
-        Promise.resolve({ id: 1001, ...entity }),
-      ),
+      save: jest.fn().mockImplementation((entity) => Promise.resolve({ id: 1001, ...entity })),
       create: jest.fn().mockImplementation((dto) => ({ ...dto })),
     };
 
@@ -208,10 +201,7 @@ describe('MatchingService (Matching Engine & Trade Settlement)', () => {
       mockEntityManager.createQueryBuilder.mockReturnValue({
         setLock: jest.fn().mockReturnThis(),
         where: jest.fn().mockReturnThis(),
-        getOne: jest
-          .fn()
-          .mockResolvedValueOnce(makerOrderDb)
-          .mockResolvedValueOnce(takerOrderDb),
+        getOne: jest.fn().mockResolvedValueOnce(makerOrderDb).mockResolvedValueOnce(takerOrderDb),
       });
 
       const trades = await service.processIncomingOrder(takerOrderDb);

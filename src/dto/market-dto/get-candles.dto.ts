@@ -1,14 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import {
-  IsEnum,
-  IsInt,
-  IsNotEmpty,
-  IsOptional,
-  IsString,
-  Max,
-  Min,
-} from 'class-validator';
+import { IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, Max, Min } from 'class-validator';
 import { CandleInterval, KLINE_INTERVALS } from 'src/api/market/market.interface';
 
 export class GetCandlesDto {
@@ -43,8 +35,7 @@ export class GetCandlesDto {
   limit?: number = 100;
 
   @ApiPropertyOptional({
-    description:
-      'Epoch ms kết thúc (inclusive) để kéo lùi lịch sử vô hạn (Infinite Scroll)',
+    description: 'Epoch ms kết thúc (inclusive) để kéo lùi lịch sử vô hạn (Infinite Scroll)',
   })
   @IsOptional()
   @Type(() => Number)

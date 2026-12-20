@@ -1,10 +1,5 @@
 import { EntityNameConst } from 'src/constant/entity-name';
-import {
-  ExecutionModeEnum,
-  MarginModeEnum,
-  MarketModeEnum,
-  PositionSideEnum,
-} from 'src/constant/trading.enum';
+import { ExecutionModeEnum, MarginModeEnum, MarketModeEnum, PositionSideEnum } from 'src/constant/trading.enum';
 import { Column, Entity, Index, JoinColumn, ManyToOne } from 'typeorm';
 import { BotConfig } from './bot-config.entity';
 import { AbstractTimeEntity } from './entity.interface';

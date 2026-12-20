@@ -1,7 +1,4 @@
-import {
-  formatInternalOrderBookDepth,
-  mergeOrderBookDepth,
-} from './orderbook-merger';
+import { formatInternalOrderBookDepth, mergeOrderBookDepth } from './orderbook-merger';
 
 describe('OrderBook Merger (Binance L2 + FinTrade Internal)', () => {
   it('merges same price levels accurately using BigNumber and preserves internal/external breakdown', () => {
@@ -11,9 +8,7 @@ describe('OrderBook Merger (Binance L2 + FinTrade Internal)', () => {
         { price: '95000.00000000', quantity: '0.25000000', orderCount: 2 },
         { price: '94950.00000000', quantity: '0.50000000', orderCount: 1 },
       ],
-      asks: [
-        { price: '95010.00000000', quantity: '0.10000000', orderCount: 1 },
-      ],
+      asks: [{ price: '95010.00000000', quantity: '0.10000000', orderCount: 1 }],
       timestamp: 1000,
     };
 
@@ -35,11 +30,7 @@ describe('OrderBook Merger (Binance L2 + FinTrade Internal)', () => {
     expect(merged.source).toBe('merged');
     expect(merged.timestamp).toBe(2000);
     // Bids sorted descending: 95000 (0.25 + 1.75 = 2.00), 94990 (3.00), 94950 (0.50)
-    expect(merged.bids.map((b) => b.price)).toEqual([
-      '95000.00000000',
-      '94990.00000000',
-      '94950.00000000',
-    ]);
+    expect(merged.bids.map((b) => b.price)).toEqual(['95000.00000000', '94990.00000000', '94950.00000000']);
     expect(merged.bids[0]).toEqual({
       price: '95000.00000000',
       quantity: '2.00000000',

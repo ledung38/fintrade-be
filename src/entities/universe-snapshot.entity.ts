@@ -1,12 +1,6 @@
 import { EntityNameConst } from 'src/constant/entity-name';
 import { MarketModeEnum } from 'src/constant/trading.enum';
-import {
-  BaseEntity,
-  Column,
-  CreateDateColumn,
-  Entity,
-  PrimaryColumn,
-} from 'typeorm';
+import { BaseEntity, Column, CreateDateColumn, Entity, PrimaryColumn } from 'typeorm';
 
 @Entity(EntityNameConst.UNIVERSE_SNAPSHOT)
 export class UniverseSnapshot extends BaseEntity {

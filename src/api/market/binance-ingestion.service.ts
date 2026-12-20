@@ -1,21 +1,11 @@
-import {
-  Injectable,
-  Logger,
-  OnModuleDestroy,
-  OnModuleInit,
-} from '@nestjs/common';
+import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { ENV } from 'src/config/environment';
 import { RawData, WebSocket } from 'ws';
 import { CandleAggregatorService } from './candle-aggregator.service';
 import { CandleStoreService } from './candle-store.service';
 import { KlineBackfillService } from './kline-backfill.service';
 import { MarketKafkaService } from './market-kafka.service';
-import {
-  Candlestick,
-  KLINE_INTERVALS,
-  KlineInterval,
-  MarketTick,
-} from './market.interface';
+import { Candlestick, KLINE_INTERVALS, KlineInterval, MarketTick } from './market.interface';
 import { isValidSpotUsdtSymbol } from './universe.service';
 
 @Injectable()
@@ -39,11 +29,7 @@ export class BinanceIngestionService implements OnModuleInit, OnModuleDestroy {
   // Demand-driven kline targets đăng ký thêm cho các Bot đang bật: symbol (UPPER) -> Set<KlineInterval>
   private readonly demandKlineTargets = new Map<string, Set<KlineInterval>>();
   private activeStreamsSignature = '';
-  private connectionStatus:
-    | 'CONNECTED'
-    | 'CONNECTING'
-    | 'RECONNECTING'
-    | 'DISCONNECTED' = 'DISCONNECTED';
+  private connectionStatus: 'CONNECTED' | 'CONNECTING' | 'RECONNECTING' | 'DISCONNECTED' = 'DISCONNECTED';
 
   constructor(
     private readonly candleAggregator: CandleAggregatorService,
@@ -92,9 +78,7 @@ export class BinanceIngestionService implements OnModuleInit, OnModuleDestroy {
    * Ghi đè toàn bộ tập (symbol, interval) theo nhu cầu hiện hành của các bot đang bật.
    * Nếu tập stream thay đổi và WS đang kết nối, tự động reconnect + warm-up dữ liệu mới.
    */
-  async syncDemandKlineTargets(
-    targets: Map<string, Set<KlineInterval>>,
-  ): Promise<boolean> {
+  async syncDemandKlineTargets(targets: Map<string, Set<KlineInterval>>): Promise<boolean> {
     this.demandKlineTargets.clear();
     for (const [sym, intervals] of targets.entries()) {
       this.registerKlineTargets([sym], Array.from(intervals));
@@ -109,20 +93,12 @@ export class BinanceIngestionService implements OnModuleInit, OnModuleDestroy {
     // Warm-up nền các cặp mới đăng ký
     const uniqueSymbols = Array.from(this.demandKlineTargets.keys());
     const uniqueIntervals = Array.from(
-      new Set(
-        Array.from(this.demandKlineTargets.values()).flatMap((s) =>
-          Array.from(s),
-        ),
-      ),
+      new Set(Array.from(this.demandKlineTargets.values()).flatMap((s) => Array.from(s))),
     );
     if (uniqueSymbols.length > 0 && uniqueIntervals.length > 0) {
-      void this.klineBackfill
-        .warmUpTargets?.(uniqueSymbols, uniqueIntervals)
-        .catch((err) => {
-          this.logger.warn(
-            `Demand-driven kline warm-up error: ${(err as Error).message}`,
-          );
-        });
+      void this.klineBackfill.warmUpTargets?.(uniqueSymbols, uniqueIntervals).catch((err) => {
+        this.logger.warn(`Demand-driven kline warm-up error: ${(err as Error).message}`);
+      });
     }
 
     if (this.ws && !this.isDestroyed) {
@@ -210,9 +186,7 @@ export class BinanceIngestionService implements OnModuleInit, OnModuleDestroy {
         // Nếu vừa kết nối lại sau khi rớt mạng -> vá lỗ hổng nến bị thiếu từ REST
         if (shouldBackfillGap) {
           void this.klineBackfill.backfillGapsAll().catch((err) => {
-            this.logger.warn(
-              `Reconnect gap backfill error: ${(err as Error).message}`,
-            );
+            this.logger.warn(`Reconnect gap backfill error: ${(err as Error).message}`);
           });
         }
       });
@@ -256,12 +230,7 @@ export class BinanceIngestionService implements OnModuleInit, OnModuleDestroy {
         this.miniTickerBatchesReceived += 1;
         const fallbackTs = Date.now();
         for (const item of data) {
-          if (
-            !item ||
-            !item.s ||
-            !item.c ||
-            !isValidSpotUsdtSymbol(String(item.s), true)
-          ) {
+          if (!item || !item.s || !item.c || !isValidSpotUsdtSymbol(String(item.s), true)) {
             continue;
           }
           const ts = Number(item.E || fallbackTs);
@@ -293,12 +262,7 @@ export class BinanceIngestionService implements OnModuleInit, OnModuleDestroy {
             price: String(price),
             quantity: String(quantity),
           }));
-          this.candleAggregator.updateExternalDepth?.(
-            symFromStream,
-            bids,
-            asks,
-            Date.now(),
-          );
+          this.candleAggregator.updateExternalDepth?.(symFromStream, bids, asks, Date.now());
         }
         return;
       }
@@ -398,9 +362,7 @@ export class BinanceIngestionService implements OnModuleInit, OnModuleDestroy {
     this.reconnectAttempts += 1;
     const delay = Math.min(1000 * Math.pow(2, this.reconnectAttempts), 30000);
 
-    this.logger.log(
-      `Scheduling Binance reconnect attempt #${this.reconnectAttempts} in ${delay}ms...`,
-    );
+    this.logger.log(`Scheduling Binance reconnect attempt #${this.reconnectAttempts} in ${delay}ms...`);
 
     this.reconnectTimer = setTimeout(() => {
       this.connect();
@@ -432,13 +394,9 @@ export class BinanceIngestionService implements OnModuleInit, OnModuleDestroy {
       totalClosedKlinesReceived: this.closedKlinesReceived,
       lastKlineLatencyMs: this.lastKlineLatencyMs,
       avgKlineLatencyMs:
-        this.closedKlinesReceived > 0
-          ? Math.round(this.totalKlineLatencyMs / this.closedKlinesReceived)
-          : null,
+        this.closedKlinesReceived > 0 ? Math.round(this.totalKlineLatencyMs / this.closedKlinesReceived) : null,
       lastTickTimestamp: this.lastTickTimestamp,
-      lastTickTime: this.lastTickTimestamp
-        ? new Date(this.lastTickTimestamp).toISOString()
-        : null,
+      lastTickTime: this.lastTickTimestamp ? new Date(this.lastTickTimestamp).toISOString() : null,
       subscribedSymbols: ENV.BINANCE.SYMBOLS,
       subscribedIntervals: this.klineBackfill.getConfiguredIntervals(),
       demandKlineTargetsCount: this.demandKlineTargets.size,

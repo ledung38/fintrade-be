@@ -1,11 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
-import {
-  BalanceTypeEnum,
-  CurrencyEnum,
-  LedgerDirectionEnum,
-  LedgerReferenceTypeEnum,
-} from 'src/constant/trading.enum';
+import { BalanceTypeEnum, CurrencyEnum, LedgerDirectionEnum, LedgerReferenceTypeEnum } from 'src/constant/trading.enum';
 import { Account } from 'src/entities/account.entity';
 import { LedgerEntry } from 'src/entities/ledger-entry.entity';
 import { DataSource, EntityManager } from 'typeorm';
@@ -322,12 +317,8 @@ describe('AccountService (Financial Ledger Engine)', () => {
       expect(service.normalizeCurrency('1000pepe')).toBe('1000PEPE');
       expect(() => service.normalizeCurrency('')).toThrow(BadRequestException);
       expect(() => service.normalizeCurrency('A')).toThrow(BadRequestException);
-      expect(() => service.normalizeCurrency('BTC/USDT')).toThrow(
-        BadRequestException,
-      );
-      expect(() => service.normalizeCurrency('TOOLONGCURRENCYCODE123')).toThrow(
-        BadRequestException,
-      );
+      expect(() => service.normalizeCurrency('BTC/USDT')).toThrow(BadRequestException);
+      expect(() => service.normalizeCurrency('TOOLONGCURRENCYCODE123')).toThrow(BadRequestException);
     });
 
     it('should auto-provision a new altcoin wallet safely via INSERT ON CONFLICT DO NOTHING', async () => {
@@ -347,18 +338,10 @@ describe('AccountService (Financial Ledger Engine)', () => {
         execute: jest.fn().mockResolvedValue({}),
       };
 
-      (mockEntityManager.createQueryBuilder as jest.Mock).mockReturnValue(
-        insertQb,
-      );
-      (mockEntityManager.findOne as jest.Mock)
-        .mockResolvedValueOnce(null)
-        .mockResolvedValueOnce(createdAccount);
+      (mockEntityManager.createQueryBuilder as jest.Mock).mockReturnValue(insertQb);
+      (mockEntityManager.findOne as jest.Mock).mockResolvedValueOnce(null).mockResolvedValueOnce(createdAccount);
 
-      const account = await service.getOrCreateAccount(
-        10,
-        'zec',
-        mockEntityManager as EntityManager,
-      );
+      const account = await service.getOrCreateAccount(10, 'zec', mockEntityManager as EntityManager);
 
       expect(insertQb.orIgnore).toHaveBeenCalledTimes(1);
       expect(insertQb.values).toHaveBeenCalledWith({
@@ -410,9 +393,7 @@ describe('AccountService (Financial Ledger Engine)', () => {
         .mockReturnValueOnce(insertReceiveQb)
         .mockReturnValueOnce(selectReceiveQb);
 
-      (mockEntityManager.findOne as jest.Mock)
-        .mockResolvedValueOnce(null)
-        .mockResolvedValueOnce(receiveAccount);
+      (mockEntityManager.findOne as jest.Mock).mockResolvedValueOnce(null).mockResolvedValueOnce(receiveAccount);
 
       await service.settleTrade(
         10,
@@ -450,4 +431,3 @@ describe('AccountService (Financial Ledger Engine)', () => {
     });
   });
 });
-

@@ -1,17 +1,6 @@
 import { EntityNameConst } from 'src/constant/entity-name';
-import {
-  BalanceTypeEnum,
-  LedgerDirectionEnum,
-  LedgerReferenceTypeEnum,
-} from 'src/constant/trading.enum';
-import {
-  Column,
-  Entity,
-  Index,
-  JoinColumn,
-  ManyToOne,
-  PrimaryGeneratedColumn,
-} from 'typeorm';
+import { BalanceTypeEnum, LedgerDirectionEnum, LedgerReferenceTypeEnum } from 'src/constant/trading.enum';
+import { Column, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
 import { Account } from './account.entity';
 import { AbstractCreatedEntity } from './entity.interface';
 
@@ -78,4 +67,3 @@ export class LedgerEntry extends AbstractCreatedEntity {
   @JoinColumn({ name: 'account_id' })
   account: Account;
 }
-
