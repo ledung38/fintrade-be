@@ -9,7 +9,7 @@ import { GetLedgerDto, LedgerEntryResponse } from 'src/dto/account-dto/get-ledge
 import { RequestAuth } from 'src/dto/common-request.dto';
 import { AccountService } from './account.service';
 
-@IsAuthController('accounts', 'Accounts & Financial Ledger', true)
+@IsAuthController('accounts', 'Accounts & Financial Ledger', true, false)
 export class AccountController {
   constructor(private readonly accountService: AccountService) {}
 
