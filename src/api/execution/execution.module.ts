@@ -10,15 +10,7 @@ import { ExchangeCredentialService } from './exchange-credential.service';
 @Module({
   imports: [TypeOrmModule.forFeature([ExchangeCredential]), MarketModule],
   controllers: [ExchangeCredentialController],
-  providers: [
-    CredentialCryptoService,
-    BinanceLiveExecutionAdapter,
-    ExchangeCredentialService,
-  ],
-  exports: [
-    CredentialCryptoService,
-    BinanceLiveExecutionAdapter,
-    ExchangeCredentialService,
-  ],
+  providers: [CredentialCryptoService, BinanceLiveExecutionAdapter, ExchangeCredentialService],
+  exports: [CredentialCryptoService, BinanceLiveExecutionAdapter, ExchangeCredentialService],
 })
 export class ExecutionModule {}

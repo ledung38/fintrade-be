@@ -1,23 +1,9 @@
-import {
-  Body,
-  Delete,
-  Get,
-  HttpStatus,
-  Param,
-  ParseIntPipe,
-  Patch,
-  Post,
-  Query,
-  Req,
-} from '@nestjs/common';
+import { Body, Delete, Get, HttpStatus, Param, ParseIntPipe, Patch, Post, Query, Req } from '@nestjs/common';
 import { ApiOperation } from '@nestjs/swagger';
 import { ApiHandleResponse } from 'src/decorator/api.decorator';
 import { IsAuthController } from 'src/decorator/auth.decorator';
 import { RequestAuth } from 'src/dto/common-request.dto';
-import {
-  CreateExchangeCredentialDto,
-  UpdateCredentialRiskDto,
-} from 'src/dto/execution-dto/exchange-credential.dto';
+import { CreateExchangeCredentialDto, UpdateCredentialRiskDto } from 'src/dto/execution-dto/exchange-credential.dto';
 import { ExchangeCredentialService } from './exchange-credential.service';
 
 @IsAuthController(
@@ -40,10 +26,7 @@ export class ExchangeCredentialController {
     type: Object,
     httpStatus: HttpStatus.CREATED,
   })
-  async create(
-    @Req() req: RequestAuth,
-    @Body() dto: CreateExchangeCredentialDto,
-  ) {
+  async create(@Req() req: RequestAuth, @Body() dto: CreateExchangeCredentialDto) {
     return await this.credentialService.createCredential(req.user.userId, dto);
   }
 
@@ -69,17 +52,13 @@ export class ExchangeCredentialController {
     type: Object,
     httpStatus: HttpStatus.OK,
   })
-  async verify(
-    @Req() req: RequestAuth,
-    @Param('id', ParseIntPipe) id: number,
-  ) {
+  async verify(@Req() req: RequestAuth, @Param('id', ParseIntPipe) id: number) {
     return await this.credentialService.verifyCredential(req.user.userId, id);
   }
 
   @Get('/:id/balances')
   @ApiOperation({
-    summary:
-      'Lấy số dư ví Spot thực tế trên Binance (Testnet hoặc Live, cache 10s bảo vệ weight)',
+    summary: 'Lấy số dư ví Spot thực tế trên Binance (Testnet hoặc Live, cache 10s bảo vệ weight)',
   })
   @ApiHandleResponse({
     summary: 'Get live Binance balances',
@@ -91,11 +70,7 @@ export class ExchangeCredentialController {
     @Param('id', ParseIntPipe) id: number,
     @Query('refresh') refresh?: string,
   ) {
-    return await this.credentialService.getLiveBalances(
-      req.user.userId,
-      id,
-      refresh === 'true' || refresh === '1',
-    );
+    return await this.credentialService.getLiveBalances(req.user.userId, id, refresh === 'true' || refresh === '1');
   }
 
   @Patch('/:id/risk')
@@ -112,11 +87,7 @@ export class ExchangeCredentialController {
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: UpdateCredentialRiskDto,
   ) {
-    return await this.credentialService.updateRiskControls(
-      req.user.userId,
-      id,
-      dto,
-    );
+    return await this.credentialService.updateRiskControls(req.user.userId, id, dto);
   }
 
   @Delete('/:id')
@@ -128,10 +99,7 @@ export class ExchangeCredentialController {
     type: Object,
     httpStatus: HttpStatus.OK,
   })
-  async remove(
-    @Req() req: RequestAuth,
-    @Param('id', ParseIntPipe) id: number,
-  ) {
+  async remove(@Req() req: RequestAuth, @Param('id', ParseIntPipe) id: number) {
     await this.credentialService.deleteCredential(req.user.userId, id);
     return { success: true };
   }

@@ -1,29 +1,15 @@
-import {
-  BadRequestException,
-  Injectable,
-  Logger,
-  NotFoundException,
-  OnModuleInit,
-  Optional,
-} from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException, OnModuleInit, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { ExchangeCredentialService } from 'src/api/execution/exchange-credential.service';
 import { OrderRabbitmqService } from 'src/api/order/order-rabbitmq.service';
 import { TradeDomainEvent } from 'src/api/order/order.interface';
-import {
-  BotTypeEnum,
-  ExecutionModeEnum,
-  MarketModeEnum,
-} from 'src/constant/trading.enum';
+import { BotTypeEnum, ExecutionModeEnum, MarketModeEnum } from 'src/constant/trading.enum';
 import { CreateBotDto } from 'src/dto/bot-dto/create-bot.dto';
 import { BotConfig } from 'src/entities/bot-config.entity';
 import { Repository } from 'typeorm';
 import { SignalPipelineStatus } from './bot.interface';
 import { BotAnalyticsService } from './bot-analytics.service';
-import {
-  EnrichedBotPosition,
-  PortfolioRebalancerService,
-} from './portfolio-rebalancer.service';
+import { EnrichedBotPosition, PortfolioRebalancerService } from './portfolio-rebalancer.service';
 import { SignalConsumerService } from './signal-consumer.service';
 import { GridTradingWorker } from './workers/grid-trading.worker';
 
@@ -48,22 +34,14 @@ export class BotService implements OnModuleInit {
     await this.restoreActiveBots();
 
     // 2. Đăng ký consumer lắng nghe sự kiện khớp lệnh (trade.executed) cho Grid Bot
-    await this.rabbitmqService.registerEventConsumer(
-      this.BOT_EVENT_QUEUE,
-      'trade.*',
-      async (routingKey, payload) => {
-        if (routingKey === 'trade.executed') {
-          await this.gridWorker.handleTradeExecuted(
-            payload as TradeDomainEvent,
-          );
-        }
-      },
-    );
+    await this.rabbitmqService.registerEventConsumer(this.BOT_EVENT_QUEUE, 'trade.*', async (routingKey, payload) => {
+      if (routingKey === 'trade.executed') {
+        await this.gridWorker.handleTradeExecuted(payload as TradeDomainEvent);
+      }
+    });
 
     // 3. Đăng ký consumer lắng nghe tín hiệu Alpha từ Python quant-worker trên queue trading.signals
-    await this.rabbitmqService.registerSignalConsumer((payload) =>
-      this.signalWorker.handleSignal(payload),
-    );
+    await this.rabbitmqService.registerSignalConsumer((payload) => this.signalWorker.handleSignal(payload));
 
     // 4. Đăng ký consumer lắng nghe Target Portfolio Rebalance trên queue trading.rebalance
     if (this.portfolioRebalancer && this.rabbitmqService.registerRebalanceConsumer) {
@@ -92,9 +70,7 @@ export class BotService implements OnModuleInit {
         }
       }
 
-      this.logger.log(
-        `Restored and activated ${activeBots.length} bots from database.`,
-      );
+      this.logger.log(`Restored and activated ${activeBots.length} bots from database.`);
     } catch (err) {
       this.logger.error('Failed to restore active bots on startup:', err);
     }
@@ -118,16 +94,10 @@ export class BotService implements OnModuleInit {
     let credentialId: number | null = null;
     if (executionMode !== ExecutionModeEnum.PAPER) {
       if (!dto.credentialId) {
-        throw new BadRequestException(
-          `Bot chế độ ${executionMode} bắt buộc phải chọn Exchange API Key (credentialId)`,
-        );
+        throw new BadRequestException(`Bot chế độ ${executionMode} bắt buộc phải chọn Exchange API Key (credentialId)`);
       }
       if (this.credentialService) {
-        const verified = await this.credentialService.getDecryptedCredential(
-          userId,
-          dto.credentialId,
-          executionMode,
-        );
+        const verified = await this.credentialService.getDecryptedCredential(userId, dto.credentialId, executionMode);
         credentialId = verified.id;
       } else {
         credentialId = dto.credentialId;
@@ -208,9 +178,7 @@ export class BotService implements OnModuleInit {
     const saved = await this.botConfigRepo.save(bot);
     if (this.botAnalytics) {
       void this.botAnalytics.captureBotSnapshot(saved, 'START').catch((err) => {
-        this.logger.warn(
-          `Failed to capture START snapshot for bot #${saved.id}: ${(err as Error).message}`,
-        );
+        this.logger.warn(`Failed to capture START snapshot for bot #${saved.id}: ${(err as Error).message}`);
       });
     }
     this.emitBotLifecycleEvents(saved, 'START');
@@ -239,19 +207,14 @@ export class BotService implements OnModuleInit {
     const saved = await this.botConfigRepo.save(bot);
     if (this.botAnalytics) {
       void this.botAnalytics.captureBotSnapshot(saved, 'STOP').catch((err) => {
-        this.logger.warn(
-          `Failed to capture STOP snapshot for bot #${saved.id}: ${(err as Error).message}`,
-        );
+        this.logger.warn(`Failed to capture STOP snapshot for bot #${saved.id}: ${(err as Error).message}`);
       });
     }
     this.emitBotLifecycleEvents(saved, 'STOP');
     return saved;
   }
 
-  private emitBotLifecycleEvents(
-    bot: BotConfig,
-    action: 'START' | 'STOP',
-  ): void {
+  private emitBotLifecycleEvents(bot: BotConfig, action: 'START' | 'STOP'): void {
     if (!this.rabbitmqService?.publishEvent) return;
     const now = Date.now();
     void this.rabbitmqService.publishEvent({
@@ -277,9 +240,7 @@ export class BotService implements OnModuleInit {
       symbol: bot.symbol,
       executionMode: bot.executionMode || ExecutionModeEnum.PAPER,
       summary:
-        action === 'START'
-          ? `Bot "${bot.name}" started (${bot.botType} • ${bot.symbol})`
-          : `Bot "${bot.name}" stopped`,
+        action === 'START' ? `Bot "${bot.name}" started (${bot.botType} • ${bot.symbol})` : `Bot "${bot.name}" stopped`,
       timestamp: now,
     });
   }
@@ -298,10 +259,7 @@ export class BotService implements OnModuleInit {
   /**
    * Lấy danh sách vị thế tách biệt (`bot_position`) kèm giá mark & Unrealized PnL của 1 bot
    */
-  async getBotPositions(
-    userId: number,
-    botId: number,
-  ): Promise<EnrichedBotPosition[]> {
+  async getBotPositions(userId: number, botId: number): Promise<EnrichedBotPosition[]> {
     await this.getBotById(userId, botId);
     if (!this.portfolioRebalancer) {
       return [];

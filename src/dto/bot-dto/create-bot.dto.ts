@@ -1,23 +1,6 @@
-import {
-  IsBoolean,
-  IsInt,
-  IsNotEmpty,
-  IsObject,
-  IsOptional,
-  Max,
-  Min,
-} from 'class-validator';
-import {
-  BotTypeEnum,
-  ExecutionModeEnum,
-  MarketModeEnum,
-} from 'src/constant/trading.enum';
-import {
-  IsSwaggerBoolean,
-  IsSwaggerEnum,
-  IsSwaggerNumber,
-  IsSwaggerString,
-} from 'src/decorator/swagger.decorator';
+import { IsBoolean, IsInt, IsNotEmpty, IsObject, IsOptional, Max, Min } from 'class-validator';
+import { BotTypeEnum, ExecutionModeEnum, MarketModeEnum } from 'src/constant/trading.enum';
+import { IsSwaggerBoolean, IsSwaggerEnum, IsSwaggerNumber, IsSwaggerString } from 'src/decorator/swagger.decorator';
 
 export class CreateBotDto {
   @IsSwaggerString({
@@ -30,8 +13,7 @@ export class CreateBotDto {
   @IsSwaggerEnum({
     enum: BotTypeEnum,
     default: BotTypeEnum.PORTFOLIO_REBALANCE,
-    description:
-      'Loại chiến lược (GRID_TRADING, ALPHA_SIGNAL hoặc PORTFOLIO_REBALANCE đa coin)',
+    description: 'Loại chiến lược (GRID_TRADING, ALPHA_SIGNAL hoặc PORTFOLIO_REBALANCE đa coin)',
   })
   botType: BotTypeEnum;
 
@@ -74,8 +56,7 @@ export class CreateBotDto {
     {
       enum: ExecutionModeEnum,
       default: ExecutionModeEnum.PAPER,
-      description:
-        'Chế độ thực thi: PAPER (tiền ảo nội bộ), BINANCE_TESTNET hoặc BINANCE_LIVE (tiền thật)',
+      description: 'Chế độ thực thi: PAPER (tiền ảo nội bộ), BINANCE_TESTNET hoặc BINANCE_LIVE (tiền thật)',
     },
     false,
   )
@@ -85,8 +66,7 @@ export class CreateBotDto {
   @IsSwaggerNumber(
     {
       default: 1,
-      description:
-        'ID của Exchange API Key (bắt buộc khi executionMode là BINANCE_TESTNET hoặc BINANCE_LIVE)',
+      description: 'ID của Exchange API Key (bắt buộc khi executionMode là BINANCE_TESTNET hoặc BINANCE_LIVE)',
     },
     false,
   )

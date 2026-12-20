@@ -1,9 +1,5 @@
 import { IsInt, IsOptional, Min } from 'class-validator';
-import {
-  ExecutionModeEnum,
-  OrderSideEnum,
-  OrderTypeEnum,
-} from 'src/constant/trading.enum';
+import { ExecutionModeEnum, OrderSideEnum, OrderTypeEnum } from 'src/constant/trading.enum';
 import {
   IsSwaggerEnum,
   IsSwaggerFinancialDecimal,
@@ -62,8 +58,7 @@ export class CreateOrderDto {
   @IsSwaggerNumber(
     {
       default: 1,
-      description:
-        'ID của Exchange API Key (bắt buộc khi executionMode là BINANCE_TESTNET hoặc BINANCE_LIVE)',
+      description: 'ID của Exchange API Key (bắt buộc khi executionMode là BINANCE_TESTNET hoặc BINANCE_LIVE)',
     },
     false,
   )

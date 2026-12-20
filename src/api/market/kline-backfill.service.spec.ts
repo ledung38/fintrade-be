@@ -31,9 +31,7 @@ describe('KlineBackfillService (Warm-up & Gap Patch)', () => {
       loadBufferFromDb: jest.fn().mockResolvedValue(0),
       getLatestOpenTime: jest.fn().mockResolvedValue(null),
       getClosedCandles: jest.fn().mockResolvedValue([]),
-      saveClosedCandlesBatch: jest
-        .fn()
-        .mockImplementation((arr: Candlestick[]) => Promise.resolve(arr.length)),
+      saveClosedCandlesBatch: jest.fn().mockImplementation((arr: Candlestick[]) => Promise.resolve(arr.length)),
     };
 
     service = new KlineBackfillService(mockRest, mockStore);
@@ -67,12 +65,7 @@ describe('KlineBackfillService (Warm-up & Gap Patch)', () => {
     const saved = await service.warmUpSymbolInterval('BTCUSDT', '5m', 1000);
 
     expect(mockRest.fetchKlines).not.toHaveBeenCalled();
-    expect(mockRest.fetchKlinesRange).toHaveBeenCalledWith(
-      'BTCUSDT',
-      '5m',
-      latestOpen + step,
-      expect.any(Number),
-    );
+    expect(mockRest.fetchKlinesRange).toHaveBeenCalledWith('BTCUSDT', '5m', latestOpen + step, expect.any(Number));
     expect(saved).toBe(2);
   });
 

@@ -5,16 +5,9 @@ import BigNumber from 'bignumber.js';
 import { MarketModeEnum } from 'src/constant/trading.enum';
 import { UniverseSnapshot } from 'src/entities/universe-snapshot.entity';
 import { Repository } from 'typeorm';
-import {
-  BinanceExchangeSymbolRaw,
-  BinanceRestService,
-} from './binance-rest.service';
+import { BinanceExchangeSymbolRaw, BinanceRestService } from './binance-rest.service';
 import { CandleAggregatorService } from './candle-aggregator.service';
-import {
-  MarketSymbolInfo,
-  UNIVERSE_TIER_LIMITS,
-  UniverseTierName,
-} from './market.interface';
+import { MarketSymbolInfo, UNIVERSE_TIER_LIMITS, UniverseTierName } from './market.interface';
 
 /**
  * Danh sách Stablecoin & Fiat base đồng bộ 1:1 với BQSim (BUtils.STABLECOIN_BASE_BLACKLIST)
@@ -60,10 +53,7 @@ export const STABLECOIN_BASE_BLACKLIST = new Set<string>([
   'RUB',
 ]);
 
-export function isValidSpotUsdtSymbol(
-  symbol: string,
-  excludeStablecoins = true,
-): boolean {
+export function isValidSpotUsdtSymbol(symbol: string, excludeStablecoins = true): boolean {
   if (!symbol) return false;
   const upper = symbol.trim().toUpperCase();
   if (!upper.endsWith('USDT') || upper.length <= 4) {
@@ -79,10 +69,7 @@ export function isValidSpotUsdtSymbol(
   return true;
 }
 
-export function extractDecimalsFromStep(
-  stepStr: string | undefined,
-  fallback: number,
-): number {
+export function extractDecimalsFromStep(stepStr: string | undefined, fallback: number): number {
   if (!stepStr) return fallback;
   const trimmed = stepStr.trim();
   const dotIdx = trimmed.indexOf('.');
@@ -133,9 +120,7 @@ export class UniverseService implements OnModuleInit {
   onModuleInit(): void {
     // Khởi tạo nền không chặn NestJS listen port
     void this.bootstrap().catch((err) => {
-      this.logger.warn(
-        `Universe bootstrap encountered an error: ${(err as Error).message}`,
-      );
+      this.logger.warn(`Universe bootstrap encountered an error: ${(err as Error).message}`);
     });
   }
 
@@ -168,10 +153,7 @@ export class UniverseService implements OnModuleInit {
   async handleDailyUniverseCron(): Promise<void> {
     this.logger.log('Running daily 00:00:05 UTC UniverseSnapshot refresh...');
     await this.syncExchangeSymbols();
-    await this.refreshDailyUniverses(
-      this.getUtcDateString(),
-      MarketModeEnum.SPOT,
-    );
+    await this.refreshDailyUniverses(this.getUtcDateString(), MarketModeEnum.SPOT);
   }
 
   /**
@@ -198,9 +180,7 @@ export class UniverseService implements OnModuleInit {
     }
   }
 
-  parseSpotUsdtSymbols(
-    rawSymbols: BinanceExchangeSymbolRaw[],
-  ): MarketSymbolInfo[] {
+  parseSpotUsdtSymbols(rawSymbols: BinanceExchangeSymbolRaw[]): MarketSymbolInfo[] {
     const result: MarketSymbolInfo[] = [];
     for (const item of rawSymbols) {
       if (
@@ -212,9 +192,7 @@ export class UniverseService implements OnModuleInit {
         continue;
       }
 
-      const priceFilter = item.filters?.find(
-        (f) => f.filterType === 'PRICE_FILTER',
-      );
+      const priceFilter = item.filters?.find((f) => f.filterType === 'PRICE_FILTER');
       const lotFilter = item.filters?.find((f) => f.filterType === 'LOT_SIZE');
 
       result.push({
@@ -261,12 +239,8 @@ export class UniverseService implements OnModuleInit {
     const rankedSymbols = eligible.map((e) => e.symbol);
     const result = {} as Record<UniverseTierName, string[]>;
 
-    for (const [tier, limit] of Object.entries(UNIVERSE_TIER_LIMITS) as [
-      UniverseTierName,
-      number | null,
-    ][]) {
-      result[tier] =
-        limit === null ? [...rankedSymbols] : rankedSymbols.slice(0, limit);
+    for (const [tier, limit] of Object.entries(UNIVERSE_TIER_LIMITS) as [UniverseTierName, number | null][]) {
+      result[tier] = limit === null ? [...rankedSymbols] : rankedSymbols.slice(0, limit);
     }
 
     return result;
@@ -289,16 +263,12 @@ export class UniverseService implements OnModuleInit {
     this.isRefreshing = true;
     try {
       const tickers = await this.binanceRest.fetch24hrTickers();
-      const validSet = new Set(
-        this.candleAggregator.getSupportedSymbols().map((s) => s.symbol),
-      );
+      const validSet = new Set(this.candleAggregator.getSupportedSymbols().map((s) => s.symbol));
 
       // Tiền lọc ứng viên theo 24h quoteVolume để chỉ gọi klines 1d cho nhóm thanh khoản cao
       const candidates = tickers
         .filter(
-          (t) =>
-            isValidSpotUsdtSymbol(t.symbol, true) &&
-            (validSet.size <= 3 || validSet.has(t.symbol.toUpperCase())),
+          (t) => isValidSpotUsdtSymbol(t.symbol, true) && (validSet.size <= 3 || validSet.has(t.symbol.toUpperCase())),
         )
         .map((t) => ({
           symbol: t.symbol.toUpperCase(),
@@ -310,11 +280,7 @@ export class UniverseService implements OnModuleInit {
 
       const volume20dMap = new Map<string, string>();
 
-      for (
-        let i = 0;
-        i < candidates.length;
-        i += this.KLINE_BATCH_CONCURRENCY
-      ) {
+      for (let i = 0; i < candidates.length; i += this.KLINE_BATCH_CONCURRENCY) {
         const batch = candidates.slice(i, i + this.KLINE_BATCH_CONCURRENCY);
         await Promise.all(
           batch.map(async (cand) => {
@@ -338,24 +304,15 @@ export class UniverseService implements OnModuleInit {
               }
               volume20dMap.set(cand.symbol, sumBN.toFixed(8));
             } catch (err) {
-              this.logger.debug(
-                `Skip 20d volume fetch for ${cand.symbol}: ${(err as Error).message}`,
-              );
+              this.logger.debug(`Skip 20d volume fetch for ${cand.symbol}: ${(err as Error).message}`);
             }
           }),
         );
       }
 
-      const tiers = this.computeUniverseTiers(
-        volume20dMap,
-        this.DEFAULT_MIN_ADV,
-        this.LOOKBACK_DAYS,
-      );
+      const tiers = this.computeUniverseTiers(volume20dMap, this.DEFAULT_MIN_ADV, this.LOOKBACK_DAYS);
 
-      for (const [tierName, symbols] of Object.entries(tiers) as [
-        UniverseTierName,
-        string[],
-      ][]) {
+      for (const [tierName, symbols] of Object.entries(tiers) as [UniverseTierName, string[]][]) {
         const entity = this.snapshotRepo.create({
           universeName: tierName,
           snapshotDate,
@@ -381,9 +338,7 @@ export class UniverseService implements OnModuleInit {
   /**
    * Nạp snapshot mới nhất của từng tier từ PostgreSQL vào RAM cache
    */
-  async loadLatestSnapshotsFromDb(
-    marketMode: MarketModeEnum = MarketModeEnum.SPOT,
-  ): Promise<void> {
+  async loadLatestSnapshotsFromDb(marketMode: MarketModeEnum = MarketModeEnum.SPOT): Promise<void> {
     const tierNames = Object.keys(UNIVERSE_TIER_LIMITS) as UniverseTierName[];
     for (const tierName of tierNames) {
       const latest = await this.snapshotRepo.findOne({
@@ -453,13 +408,10 @@ export class UniverseService implements OnModuleInit {
     return result;
   }
 
-  private getCachedTierMap(
-    marketMode: MarketModeEnum,
-  ): Record<UniverseTierName, string[]> {
+  private getCachedTierMap(marketMode: MarketModeEnum): Record<UniverseTierName, string[]> {
     const out = {} as Record<UniverseTierName, string[]>;
     for (const tier of Object.keys(UNIVERSE_TIER_LIMITS) as UniverseTierName[]) {
-      out[tier] =
-        this.latestSnapshots.get(`${marketMode}:${tier}`)?.symbols || [];
+      out[tier] = this.latestSnapshots.get(`${marketMode}:${tier}`)?.symbols || [];
     }
     return out;
   }

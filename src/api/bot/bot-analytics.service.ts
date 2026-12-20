@@ -6,11 +6,7 @@ import { CandleAggregatorService } from 'src/api/market/candle-aggregator.servic
 import { KlineBackfillService } from 'src/api/market/kline-backfill.service';
 import { Candlestick, KlineInterval } from 'src/api/market/market.interface';
 import { OrderRabbitmqService } from 'src/api/order/order-rabbitmq.service';
-import {
-  ExecutionModeEnum,
-  LedgerReferenceTypeEnum,
-  OrderSideEnum,
-} from 'src/constant/trading.enum';
+import { ExecutionModeEnum, LedgerReferenceTypeEnum, OrderSideEnum } from 'src/constant/trading.enum';
 import { Account } from 'src/entities/account.entity';
 import { BotConfig } from 'src/entities/bot-config.entity';
 import { BotEquitySnapshot } from 'src/entities/bot-equity-snapshot.entity';
@@ -89,10 +85,7 @@ export function resolveRangeStartMs(range: EquityRange, now = Date.now()): numbe
 /**
  * Tính các chỉ số Quant chuẩn (Net Profit, ROI %, Peak Equity, Max Drawdown %) bằng BigNumber.js
  */
-export function computeEquityMetrics(
-  initialCapitalUsdt: string,
-  points: EquityPointDto[],
-): EquityMetricsDto {
+export function computeEquityMetrics(initialCapitalUsdt: string, points: EquityPointDto[]): EquityMetricsDto {
   const initBN = new BigNumber(initialCapitalUsdt || '0');
   if (points.length === 0) {
     return {
@@ -106,9 +99,7 @@ export function computeEquityMetrics(
     };
   }
 
-  let peakBN = initBN.isGreaterThan(0)
-    ? initBN
-    : new BigNumber(points[0].equityUsdt);
+  let peakBN = initBN.isGreaterThan(0) ? initBN : new BigNumber(points[0].equityUsdt);
   let maxDdPctBN = new BigNumber(0);
 
   for (const pt of points) {
@@ -116,10 +107,7 @@ export function computeEquityMetrics(
     if (eqBN.isGreaterThan(peakBN)) {
       peakBN = eqBN;
     } else if (peakBN.isGreaterThan(0)) {
-      const ddPct = peakBN
-        .minus(eqBN)
-        .dividedBy(peakBN)
-        .multipliedBy(100);
+      const ddPct = peakBN.minus(eqBN).dividedBy(peakBN).multipliedBy(100);
       if (ddPct.isGreaterThan(maxDdPctBN)) {
         maxDdPctBN = ddPct;
       }
@@ -147,10 +135,7 @@ export function replayBotTradesForAudit(
   trades: Trade[],
   storedPositions: BotPosition[],
 ): BotAuditResultDto {
-  const stateBySymbol = new Map<
-    string,
-    { qty: BigNumber; avgEntry: BigNumber }
-  >();
+  const stateBySymbol = new Map<string, { qty: BigNumber; avgEntry: BigNumber }>();
   let realizedPnlBN = new BigNumber(0);
   let totalFeesBN = new BigNumber(0);
 
@@ -177,20 +162,14 @@ export function replayBotTradesForAudit(
     const isBuy = tr.takerSide === OrderSideEnum.BUY;
     if (isBuy) {
       const nextQty = cur.qty.plus(qtyBN);
-      const nextCost = cur.qty
-        .multipliedBy(cur.avgEntry)
-        .plus(qtyBN.multipliedBy(priceBN));
+      const nextCost = cur.qty.multipliedBy(cur.avgEntry).plus(qtyBN.multipliedBy(priceBN));
       cur.qty = nextQty;
-      cur.avgEntry = nextQty.isGreaterThan(0)
-        ? nextCost.dividedBy(nextQty)
-        : new BigNumber(0);
+      cur.avgEntry = nextQty.isGreaterThan(0) ? nextCost.dividedBy(nextQty) : new BigNumber(0);
       totalFeesBN = totalFeesBN.plus(new BigNumber(tr.buyerFee || '0'));
     } else {
       const matchedSellQty = BigNumber.min(cur.qty, qtyBN);
       if (matchedSellQty.isGreaterThan(0) && cur.avgEntry.isGreaterThan(0)) {
-        const pnlDelta = priceBN
-          .minus(cur.avgEntry)
-          .multipliedBy(matchedSellQty);
+        const pnlDelta = priceBN.minus(cur.avgEntry).multipliedBy(matchedSellQty);
         realizedPnlBN = realizedPnlBN.plus(pnlDelta);
       }
       const nextQty = BigNumber.max(new BigNumber(0), cur.qty.minus(qtyBN));
@@ -209,10 +188,7 @@ export function replayBotTradesForAudit(
     storedMap.set(p.symbol.toUpperCase(), p);
   }
 
-  const allSymbols = new Set<string>([
-    ...stateBySymbol.keys(),
-    ...storedMap.keys(),
-  ]);
+  const allSymbols = new Set<string>([...stateBySymbol.keys(), ...storedMap.keys()]);
   const positionsAudit: BotPositionAuditItem[] = [];
   let allPosConsistent = true;
   const epsilon = new BigNumber('0.000001');
@@ -248,9 +224,7 @@ export function replayBotTradesForAudit(
 
   const storedRealizedBN = new BigNumber(bot.realizedPnl || '0');
   const diffRealizedBN = storedRealizedBN.minus(realizedPnlBN);
-  const pnlConsistent = diffRealizedBN
-    .abs()
-    .isLessThanOrEqualTo(new BigNumber('0.01'));
+  const pnlConsistent = diffRealizedBN.abs().isLessThanOrEqualTo(new BigNumber('0.01'));
 
   return {
     botId: bot.id,
@@ -270,13 +244,8 @@ export function replayBotTradesForAudit(
 /**
  * Chuẩn hóa chuỗi nến BTCUSDT về Benchmark ROI (%) bắt đầu từ 0%
  */
-export function buildBenchmarkRoiSeries(
-  candles: Candlestick[],
-  startMs: number,
-): BenchmarkPointDto[] {
-  const filtered = candles
-    .filter((c) => c.openTime >= startMs)
-    .sort((a, b) => a.openTime - b.openTime);
+export function buildBenchmarkRoiSeries(candles: Candlestick[], startMs: number): BenchmarkPointDto[] {
+  const filtered = candles.filter((c) => c.openTime >= startMs).sort((a, b) => a.openTime - b.openTime);
   if (filtered.length === 0) return [];
 
   const basePriceBN = new BigNumber(filtered[0].close || '0');
@@ -284,11 +253,7 @@ export function buildBenchmarkRoiSeries(
 
   return filtered.map((c) => {
     const pxBN = new BigNumber(c.close);
-    const roiPct = pxBN
-      .minus(basePriceBN)
-      .dividedBy(basePriceBN)
-      .multipliedBy(100)
-      .toFixed(6);
+    const roiPct = pxBN.minus(basePriceBN).dividedBy(basePriceBN).multipliedBy(100).toFixed(6);
     return {
       timestamp: c.openTime,
       roiPct,
@@ -330,9 +295,7 @@ export class BotAnalyticsService {
       if (bn.isFinite() && bn.isGreaterThan(0)) return bn.toFixed(8);
     }
     if (p.gridLevels && p.quantityPerGrid && p.lowerPrice && p.upperPrice) {
-      const mid = new BigNumber(String(p.lowerPrice))
-        .plus(new BigNumber(String(p.upperPrice)))
-        .dividedBy(2);
+      const mid = new BigNumber(String(p.lowerPrice)).plus(new BigNumber(String(p.upperPrice))).dividedBy(2);
       const cap = mid
         .multipliedBy(new BigNumber(String(p.quantityPerGrid)))
         .multipliedBy(new BigNumber(String(p.gridLevels)));
@@ -364,18 +327,14 @@ export class BotAnalyticsService {
       const qtyBN = new BigNumber(pos.quantity || '0');
       if (qtyBN.isLessThanOrEqualTo(0)) continue;
       const tick = this.candleAggregator.getLatestPrice(pos.symbol);
-      const markBN = tick
-        ? new BigNumber(tick.price)
-        : new BigNumber(pos.avgEntryPrice || '0');
+      const markBN = tick ? new BigNumber(tick.price) : new BigNumber(pos.avgEntryPrice || '0');
       const avgBN = new BigNumber(pos.avgEntryPrice || '0');
       unrealizedBN = unrealizedBN.plus(markBN.minus(avgBN).multipliedBy(qtyBN));
     }
 
     const totalPnlBN = realizedBN.plus(unrealizedBN);
     const equityBN = initBN.plus(totalPnlBN);
-    const roiPctBN = initBN.isGreaterThan(0)
-      ? totalPnlBN.dividedBy(initBN).multipliedBy(100)
-      : new BigNumber(0);
+    const roiPctBN = initBN.isGreaterThan(0) ? totalPnlBN.dividedBy(initBN).multipliedBy(100) : new BigNumber(0);
 
     return {
       initialCapitalUsdt,
@@ -435,9 +394,7 @@ export class BotAnalyticsService {
       if (!bot) return;
       await this.captureBotSnapshot(bot, triggerSource);
     } catch (err) {
-      this.logger.warn(
-        `Failed to capture bot #${botId} snapshot (${triggerSource}): ${(err as Error).message}`,
-      );
+      this.logger.warn(`Failed to capture bot #${botId} snapshot (${triggerSource}): ${(err as Error).message}`);
     }
   }
 
@@ -459,9 +416,7 @@ export class BotAnalyticsService {
           await this.captureBotSnapshot(bot, 'CRON');
           count += 1;
         } catch (err) {
-          this.logger.warn(
-            `Cron snapshot error for bot #${bot.id}: ${(err as Error).message}`,
-          );
+          this.logger.warn(`Cron snapshot error for bot #${bot.id}: ${(err as Error).message}`);
         }
       }
     } finally {
@@ -488,18 +443,14 @@ export class BotAnalyticsService {
     let totalEquityBN = new BigNumber(0);
 
     for (const acc of accounts) {
-      const totalBalBN = new BigNumber(acc.availableBalance || '0').plus(
-        new BigNumber(acc.lockedBalance || '0'),
-      );
+      const totalBalBN = new BigNumber(acc.availableBalance || '0').plus(new BigNumber(acc.lockedBalance || '0'));
       if (totalBalBN.isLessThanOrEqualTo(0)) continue;
       if (acc.currency === 'USDT') {
         totalEquityBN = totalEquityBN.plus(totalBalBN);
       } else {
         const tick = this.candleAggregator.getLatestPrice(`${acc.currency}USDT`);
         if (tick?.price) {
-          totalEquityBN = totalEquityBN.plus(
-            totalBalBN.multipliedBy(new BigNumber(tick.price)),
-          );
+          totalEquityBN = totalEquityBN.plus(totalBalBN.multipliedBy(new BigNumber(tick.price)));
         }
       }
     }
@@ -527,9 +478,7 @@ export class BotAnalyticsService {
         let usdtValBN = amtBN;
         if (cur !== 'USDT') {
           const tick = this.candleAggregator.getLatestPrice(`${cur}USDT`);
-          usdtValBN = tick?.price
-            ? amtBN.multipliedBy(new BigNumber(tick.price))
-            : new BigNumber(0);
+          usdtValBN = tick?.price ? amtBN.multipliedBy(new BigNumber(tick.price)) : new BigNumber(0);
         }
 
         if (entry.referenceType === LedgerReferenceTypeEnum.WITHDRAW) {
@@ -540,9 +489,7 @@ export class BotAnalyticsService {
       }
     }
 
-    const totalPnlBN = netDepositsBN.isGreaterThan(0)
-      ? totalEquityBN.minus(netDepositsBN)
-      : new BigNumber(0);
+    const totalPnlBN = netDepositsBN.isGreaterThan(0) ? totalEquityBN.minus(netDepositsBN) : new BigNumber(0);
     const roiPctBN = netDepositsBN.isGreaterThan(0)
       ? totalPnlBN.dividedBy(netDepositsBN).multipliedBy(100)
       : new BigNumber(0);
@@ -573,9 +520,7 @@ export class BotAnalyticsService {
 
       for (const row of rawUsers) {
         try {
-          const live = await this.computeLivePaperPortfolioPoint(
-            Number(row.userId),
-          );
+          const live = await this.computeLivePaperPortfolioPoint(Number(row.userId));
           if (new BigNumber(live.totalEquityUsdt).isLessThanOrEqualTo(0)) {
             continue;
           }
@@ -592,9 +537,7 @@ export class BotAnalyticsService {
           await this.portfolioSnapshotRepo.save(snap);
           count += 1;
         } catch (err) {
-          this.logger.warn(
-            `Portfolio snapshot failed for user #${row.userId}: ${(err as Error).message}`,
-          );
+          this.logger.warn(`Portfolio snapshot failed for user #${row.userId}: ${(err as Error).message}`);
         }
       }
     } finally {
@@ -607,11 +550,7 @@ export class BotAnalyticsService {
   /**
    * Lấy lịch sử Trade truy vết theo bot_id
    */
-  async getBotTrades(
-    userId: number,
-    botId: number,
-    limit = 100,
-  ): Promise<Trade[]> {
+  async getBotTrades(userId: number, botId: number, limit = 100): Promise<Trade[]> {
     const bot = await this.botConfigRepo.findOne({
       where: { id: botId, userId },
     });
@@ -629,10 +568,7 @@ export class BotAnalyticsService {
   /**
    * Self-Audit profit & vị thế của Bot bằng cách replay bảng `trade` gốc
    */
-  async auditBotProfit(
-    userId: number,
-    botId: number,
-  ): Promise<BotAuditResultDto> {
+  async auditBotProfit(userId: number, botId: number): Promise<BotAuditResultDto> {
     const bot = await this.botConfigRepo.findOne({
       where: { id: botId, userId },
     });
@@ -653,20 +589,12 @@ export class BotAnalyticsService {
     return replayBotTradesForAudit(bot, trades, storedPositions);
   }
 
-  private async fetchBtcBenchmark(
-    range: EquityRange,
-    startMs: number,
-  ): Promise<BenchmarkPointDto[]> {
+  private async fetchBtcBenchmark(range: EquityRange, startMs: number): Promise<BenchmarkPointDto[]> {
     if (!this.klineBackfill) return [];
     try {
-      const interval: KlineInterval =
-        range === '24h' ? '15m' : range === '7d' ? '1h' : '4h';
+      const interval: KlineInterval = range === '24h' ? '15m' : range === '7d' ? '1h' : '4h';
       const limit = range === '24h' ? 96 : range === '7d' ? 168 : 200;
-      const candles = await this.klineBackfill.getChartCandles(
-        'BTCUSDT',
-        interval,
-        limit,
-      );
+      const candles = await this.klineBackfill.getChartCandles('BTCUSDT', interval, limit);
       return buildBenchmarkRoiSeries(candles, startMs);
     } catch {
       return [];
@@ -676,12 +604,7 @@ export class BotAnalyticsService {
   /**
    * Lấy đường cong Equity / PnL / ROI% + Metrics Quant + Benchmark BTCUSDT cho 1 Bot
    */
-  async getBotEquityHistory(
-    userId: number,
-    botId: number,
-    range: EquityRange = '7d',
-    includeBenchmark = false,
-  ) {
+  async getBotEquityHistory(userId: number, botId: number, range: EquityRange = '7d', includeBenchmark = false) {
     const bot = await this.botConfigRepo.findOne({
       where: { id: botId, userId },
     });
@@ -711,10 +634,7 @@ export class BotAnalyticsService {
 
     // Ghép điểm live hiện tại vào cuối chuỗi để đường chart phản ánh tức thì
     const livePoint = await this.computeLiveBotPoint(bot);
-    if (
-      points.length === 0 ||
-      livePoint.timestamp - points[points.length - 1].timestamp > 5000
-    ) {
+    if (points.length === 0 || livePoint.timestamp - points[points.length - 1].timestamp > 5000) {
       points.push({
         timestamp: livePoint.timestamp,
         equityUsdt: livePoint.equityUsdt,
@@ -726,14 +646,11 @@ export class BotAnalyticsService {
       });
     }
 
-    const initialCapitalUsdt =
-      rows[0]?.initialCapitalUsdt || livePoint.initialCapitalUsdt;
+    const initialCapitalUsdt = rows[0]?.initialCapitalUsdt || livePoint.initialCapitalUsdt;
     const metrics = computeEquityMetrics(initialCapitalUsdt, points);
 
     const benchStart = points[0]?.timestamp ?? startMs;
-    const benchmark = includeBenchmark
-      ? await this.fetchBtcBenchmark(range, benchStart)
-      : [];
+    const benchmark = includeBenchmark ? await this.fetchBtcBenchmark(range, benchStart) : [];
 
     return {
       botId: bot.id,
@@ -750,11 +667,7 @@ export class BotAnalyticsService {
   /**
    * So sánh ROI% của nhiều Bot trên cùng 1 khung thời gian
    */
-  async compareBotsEquity(
-    userId: number,
-    botIds: number[],
-    range: EquityRange = '7d',
-  ) {
+  async compareBotsEquity(userId: number, botIds: number[], range: EquityRange = '7d') {
     const uniqueIds = Array.from(new Set(botIds)).slice(0, 6);
     const series = [];
 
@@ -816,10 +729,7 @@ export class BotAnalyticsService {
       if (new BigNumber(initialCapitalUsdt).isLessThanOrEqualTo(0)) {
         initialCapitalUsdt = live.netDepositsUsdt;
       }
-      if (
-        points.length === 0 ||
-        live.timestamp - points[points.length - 1].timestamp > 5000
-      ) {
+      if (points.length === 0 || live.timestamp - points[points.length - 1].timestamp > 5000) {
         points.push({
           timestamp: live.timestamp,
           equityUsdt: live.totalEquityUsdt,
@@ -834,9 +744,7 @@ export class BotAnalyticsService {
 
     const metrics = computeEquityMetrics(initialCapitalUsdt, points);
     const benchStart = points[0]?.timestamp ?? startMs;
-    const benchmark = includeBenchmark
-      ? await this.fetchBtcBenchmark(range, benchStart)
-      : [];
+    const benchmark = includeBenchmark ? await this.fetchBtcBenchmark(range, benchStart) : [];
 
     return {
       userId,

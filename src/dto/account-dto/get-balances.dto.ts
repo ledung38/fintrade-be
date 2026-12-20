@@ -24,4 +24,3 @@ export class GetBalancesResponse {
   @ApiProperty({ type: [AccountBalanceItemResponse] })
   balances: AccountBalanceItemResponse[];
 }
-

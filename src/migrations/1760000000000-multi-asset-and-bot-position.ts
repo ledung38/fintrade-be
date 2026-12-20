@@ -1,22 +1,9 @@
 import { EntityNameConst } from 'src/constant/entity-name';
 import { MigrationConst } from 'src/constant/migration';
-import {
-  CurrencyEnum,
-  MarginModeEnum,
-  MarketModeEnum,
-  PositionSideEnum,
-} from 'src/constant/trading.enum';
-import {
-  MigrationInterface,
-  QueryRunner,
-  Table,
-  TableForeignKey,
-  TableIndex,
-} from 'typeorm';
+import { CurrencyEnum, MarginModeEnum, MarketModeEnum, PositionSideEnum } from 'src/constant/trading.enum';
+import { MigrationInterface, QueryRunner, Table, TableForeignKey, TableIndex } from 'typeorm';
 
-export class MultiAssetAndBotPosition1760000000000
-  implements MigrationInterface
-{
+export class MultiAssetAndBotPosition1760000000000 implements MigrationInterface {
   private botPositionTable = new Table({
     name: EntityNameConst.BOT_POSITION,
     columns: [

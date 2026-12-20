@@ -6,13 +6,13 @@ export interface OrderBookEntry {
   symbol: string;
   side: OrderSideEnum;
   type: OrderTypeEnum;
-  price: string;            // BigNumber string định dạng thập phân
-  quantity: string;         // Khối lượng gốc ban đầu
+  price: string; // BigNumber string định dạng thập phân
+  quantity: string; // Khối lượng gốc ban đầu
   unfilledQuantity: string; // Khối lượng còn lại chưa khớp
   lockedCurrency: string;
   lockedAmount: string;
   botId?: number | null;
-  createdAt: number;        // Timestamp tạo lệnh (Epoch ms) để xếp hàng FIFO
+  createdAt: number; // Timestamp tạo lệnh (Epoch ms) để xếp hàng FIFO
 }
 
 export interface MatchFill {

@@ -12,17 +12,17 @@ export enum BalanceTypeEnum {
 
 export enum LedgerDirectionEnum {
   CREDIT = 'CREDIT', // Cộng tiền vào tài khoản (+)
-  DEBIT = 'DEBIT',   // Trừ tiền khỏi tài khoản (-)
+  DEBIT = 'DEBIT', // Trừ tiền khỏi tài khoản (-)
 }
 
 export enum LedgerReferenceTypeEnum {
-  FAUCET = 'FAUCET',                       // Nạp tiền trải nghiệm sandbox
-  DEPOSIT = 'DEPOSIT',                     // Nạp tiền
-  WITHDRAW = 'WITHDRAW',                   // Rút tiền
-  ORDER_LOCK = 'ORDER_LOCK',               // Khóa tiền khi đặt lệnh Limit
-  ORDER_UNLOCK = 'ORDER_UNLOCK',           // Hoàn tiền khi hủy lệnh
-  TRADE_SETTLEMENT = 'TRADE_SETTLEMENT',   // Khấu trừ/cộng tiền khi khớp lệnh
-  TRADING_FEE = 'TRADING_FEE',             // Phí giao dịch
+  FAUCET = 'FAUCET', // Nạp tiền trải nghiệm sandbox
+  DEPOSIT = 'DEPOSIT', // Nạp tiền
+  WITHDRAW = 'WITHDRAW', // Rút tiền
+  ORDER_LOCK = 'ORDER_LOCK', // Khóa tiền khi đặt lệnh Limit
+  ORDER_UNLOCK = 'ORDER_UNLOCK', // Hoàn tiền khi hủy lệnh
+  TRADE_SETTLEMENT = 'TRADE_SETTLEMENT', // Khấu trừ/cộng tiền khi khớp lệnh
+  TRADING_FEE = 'TRADING_FEE', // Phí giao dịch
 }
 
 export enum OrderSideEnum {
@@ -75,4 +75,3 @@ export enum ExchangeEnvironmentEnum {
   TESTNET = 'TESTNET',
   LIVE = 'LIVE',
 }
-

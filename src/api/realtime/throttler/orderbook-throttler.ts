@@ -1,10 +1,4 @@
-import {
-  Inject,
-  Injectable,
-  Logger,
-  OnModuleDestroy,
-  Optional,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger, OnModuleDestroy, Optional } from '@nestjs/common';
 
 export const ORDERBOOK_THROTTLE_MS = 'ORDERBOOK_THROTTLE_MS';
 
@@ -39,11 +33,7 @@ export class OrderbookThrottler implements OnModuleDestroy {
    * @param symbol Cặp coin (e.g. 'BTCUSDT')
    * @param action Callback lấy độ sâu sổ lệnh mới nhất và phát đi
    */
-  trigger(
-    symbol: string,
-    action: (symbol: string) => Promise<void> | void,
-    throttleMs = this.defaultThrottleMs,
-  ): void {
+  trigger(symbol: string, action: (symbol: string) => Promise<void> | void, throttleMs = this.defaultThrottleMs): void {
     const sym = symbol.toUpperCase();
     const now = Date.now();
     const lastTime = this.lastExecuted.get(sym) || 0;

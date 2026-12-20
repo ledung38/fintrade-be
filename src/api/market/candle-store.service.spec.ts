@@ -97,12 +97,7 @@ describe('CandleStoreService (2-Tier RAM Ring Buffer + PostgreSQL Store)', () =>
       },
     ]);
 
-    const historical = await service.getClosedCandles(
-      'BTCUSDT',
-      '5m',
-      10,
-      1700000300000,
-    );
+    const historical = await service.getClosedCandles('BTCUSDT', '5m', 10, 1700000300000);
 
     expect(mockQueryBuilder.getMany).toHaveBeenCalledTimes(1);
     expect(historical).toHaveLength(1);

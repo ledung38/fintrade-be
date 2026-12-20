@@ -33,19 +33,7 @@ import { GridTradingWorker } from './workers/grid-trading.worker';
     ExecutionModule,
   ],
   controllers: [BotController],
-  providers: [
-    BotService,
-    BotAnalyticsService,
-    GridTradingWorker,
-    SignalConsumerService,
-    PortfolioRebalancerService,
-  ],
-  exports: [
-    BotService,
-    BotAnalyticsService,
-    GridTradingWorker,
-    SignalConsumerService,
-    PortfolioRebalancerService,
-  ],
+  providers: [BotService, BotAnalyticsService, GridTradingWorker, SignalConsumerService, PortfolioRebalancerService],
+  exports: [BotService, BotAnalyticsService, GridTradingWorker, SignalConsumerService, PortfolioRebalancerService],
 })
 export class BotModule {}

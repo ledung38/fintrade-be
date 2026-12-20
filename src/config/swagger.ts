@@ -3,13 +3,7 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 
 const customCss = `.opblock-summary-operation-id {white-space: nowrap}`;
 
-export const initAPIDocs = ({
-  app,
-  endpoint,
-}: {
-  app: INestApplication;
-  endpoint: string;
-}): void => {
+export const initAPIDocs = ({ app, endpoint }: { app: INestApplication; endpoint: string }): void => {
   const title = 'FinTrade Engine API';
   const config = new DocumentBuilder()
     .addBearerAuth()

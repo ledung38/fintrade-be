@@ -1,11 +1,7 @@
 import { MarketModeEnum } from 'src/constant/trading.enum';
 import { UniverseSnapshot } from 'src/entities/universe-snapshot.entity';
 import { CandleAggregatorService } from './candle-aggregator.service';
-import {
-  extractDecimalsFromStep,
-  isValidSpotUsdtSymbol,
-  UniverseService,
-} from './universe.service';
+import { extractDecimalsFromStep, isValidSpotUsdtSymbol, UniverseService } from './universe.service';
 
 describe('UniverseService (Dynamic Spot USDT Registry & TOP10..TOP100)', () => {
   let service: UniverseService;
@@ -28,11 +24,7 @@ describe('UniverseService (Dynamic Spot USDT Registry & TOP10..TOP100)', () => {
 
     candleAggregator = new CandleAggregatorService();
 
-    service = new UniverseService(
-      mockSnapshotRepo,
-      mockBinanceRest,
-      candleAggregator,
-    );
+    service = new UniverseService(mockSnapshotRepo, mockBinanceRest, candleAggregator);
   });
 
   describe('Symbol filtering & decimal extraction', () => {
@@ -200,10 +192,7 @@ describe('UniverseService (Dynamic Spot USDT Registry & TOP10..TOP100)', () => {
         ];
       });
 
-      const tiers = await service.refreshDailyUniverses(
-        '2026-12-04',
-        MarketModeEnum.SPOT,
-      );
+      const tiers = await service.refreshDailyUniverses('2026-12-04', MarketModeEnum.SPOT);
 
       expect(tiers.ALL).toEqual(['BTCUSDT', 'ZECUSDT']);
       expect(tiers.TOP30).toEqual(['BTCUSDT', 'ZECUSDT']);
@@ -237,11 +226,7 @@ describe('UniverseService (Dynamic Spot USDT Registry & TOP10..TOP100)', () => {
       } as UniverseSnapshot;
       mockSnapshotRepo.findOne.mockResolvedValue(historicalRow);
 
-      const res = await service.getUniverse(
-        'TOP10',
-        MarketModeEnum.SPOT,
-        '2026-12-01',
-      );
+      const res = await service.getUniverse('TOP10', MarketModeEnum.SPOT, '2026-12-01');
       expect(res?.symbols).toEqual(['BTCUSDT', 'ETHUSDT']);
       expect(mockSnapshotRepo.findOne).toHaveBeenCalledWith({
         where: {

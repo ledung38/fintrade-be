@@ -24,10 +24,7 @@ const PermissionManagerRoleCode = [
   UploadAction.Image,
 ];
 
-const PermissionUserRoleCode = [
-  AdminAction.GetProfile,
-  UploadAction.Image,
-];
+const PermissionUserRoleCode = [AdminAction.GetProfile, UploadAction.Image];
 
 const seedingEntity = async (Entity: any, Data: any[], uniqueKey = '') => {
   console.log(`======== SEEDING ${Entity.name} =========`);
@@ -35,7 +32,9 @@ const seedingEntity = async (Entity: any, Data: any[], uniqueKey = '') => {
     const conditionObj = uniqueKey ? { [uniqueKey]: item[uniqueKey] } : { id: item.id };
     const existEntity = await Entity.findOneBy(conditionObj);
     if (existEntity) {
-      console.log(`======== ${Entity.name} ${uniqueKey || 'ID'} ${item[uniqueKey] || existEntity.id} is exist =========`);
+      console.log(
+        `======== ${Entity.name} ${uniqueKey || 'ID'} ${item[uniqueKey] || existEntity.id} is exist =========`,
+      );
       continue;
     }
     await Entity.save(item);

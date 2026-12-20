@@ -1,9 +1,7 @@
 import { EntityNameConst } from 'src/constant/entity-name';
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class AddCandleOrderFlowColumns1790000000000
-  implements MigrationInterface
-{
+export class AddCandleOrderFlowColumns1790000000000 implements MigrationInterface {
   public async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(`
       ALTER TABLE "${EntityNameConst.MARKET_CANDLE}"

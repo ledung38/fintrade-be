@@ -33,11 +33,7 @@ describe('GridTradingWorker (High-Frequency Grid Scalping Strategy)', () => {
       }),
     };
 
-    worker = new GridTradingWorker(
-      mockBotConfigRepo,
-      mockOrderService,
-      mockCandleAggregator,
-    );
+    worker = new GridTradingWorker(mockBotConfigRepo, mockOrderService, mockCandleAggregator);
   });
 
   describe('startBot', () => {
@@ -108,11 +104,13 @@ describe('GridTradingWorker (High-Frequency Grid Scalping Strategy)', () => {
       } as unknown as BotConfig;
 
       // Giả lập bot đặt lệnh BUY với orderId = 101 ở level 1 (62,500.00)
-      mockOrderService.createOrder.mockResolvedValueOnce({
-        order: { id: 100, status: 'QUEUED' },
-      }).mockResolvedValueOnce({
-        order: { id: 101, status: 'QUEUED' },
-      });
+      mockOrderService.createOrder
+        .mockResolvedValueOnce({
+          order: { id: 100, status: 'QUEUED' },
+        })
+        .mockResolvedValueOnce({
+          order: { id: 101, status: 'QUEUED' },
+        });
 
       await worker.startBot(bot);
 

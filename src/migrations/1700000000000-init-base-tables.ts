@@ -134,4 +134,3 @@ export class InitBaseTables1700000000000 implements MigrationInterface {
     await queryRunner.dropTable(this.roleTable, true);
   }
 }
-

@@ -4,20 +4,10 @@ import { createHash } from 'crypto';
 import { KLINE_INTERVALS, KlineInterval } from 'src/api/market/market.interface';
 import { OrderRabbitmqService } from 'src/api/order/order-rabbitmq.service';
 import { OrderService } from 'src/api/order/order.service';
-import {
-  BotTypeEnum,
-  ExecutionModeEnum,
-  OrderSideEnum,
-  OrderTypeEnum,
-} from 'src/constant/trading.enum';
+import { BotTypeEnum, ExecutionModeEnum, OrderSideEnum, OrderTypeEnum } from 'src/constant/trading.enum';
 import { BotConfig } from 'src/entities/bot-config.entity';
 import { Repository } from 'typeorm';
-import {
-  AlphaSignalParameters,
-  BotRuntimeState,
-  SignalPipelineStatus,
-  TradingSignalPayload,
-} from './bot.interface';
+import { AlphaSignalParameters, BotRuntimeState, SignalPipelineStatus, TradingSignalPayload } from './bot.interface';
 
 const DEFAULT_MAX_STALENESS_MS: Record<KlineInterval, number> = {
   '1m': 15_000,
@@ -105,10 +95,7 @@ export class SignalConsumerService {
    * Tạo Idempotency-Key xác định trước (<= 64 ký tự) từ (botId, signalId).
    */
   buildIdempotencyKey(botId: number, signalId: string): string {
-    const digest = createHash('sha256')
-      .update(signalId)
-      .digest('hex')
-      .slice(0, 24);
+    const digest = createHash('sha256').update(signalId).digest('hex').slice(0, 24);
     return `sig-${botId}-${digest}`;
   }
 
@@ -135,14 +122,9 @@ export class SignalConsumerService {
    * Trả về 'ACK' nếu hợp lệ (kể cả khi bỏ qua do stale/duplicate/no-match),
    * trả về 'NACK' để đẩy sang DLQ nếu payload sai schema.
    */
-  async handleSignal(
-    rawPayload: unknown,
-    now = Date.now(),
-  ): Promise<'ACK' | 'NACK'> {
+  async handleSignal(rawPayload: unknown, now = Date.now()): Promise<'ACK' | 'NACK'> {
     if (!this.isValidSignal(rawPayload)) {
-      this.logger.warn(
-        `Malformed trading signal payload, routing to DLQ: ${JSON.stringify(rawPayload)}`,
-      );
+      this.logger.warn(`Malformed trading signal payload, routing to DLQ: ${JSON.stringify(rawPayload)}`);
       return 'NACK';
     }
 
@@ -156,14 +138,12 @@ export class SignalConsumerService {
 
     const symbol = signal.symbol.toUpperCase();
     const signalAgeMs = now - signal.candleCloseTime;
-    const queueLagMs =
-      typeof signal.generatedAt === 'number' ? now - signal.generatedAt : null;
+    const queueLagMs = typeof signal.generatedAt === 'number' ? now - signal.generatedAt : null;
 
     this.lastSignalLatencyMs = signalAgeMs;
     this.lastQueueLagMs = queueLagMs;
 
-    const side =
-      signal.action === 1 ? OrderSideEnum.BUY : OrderSideEnum.SELL;
+    const side = signal.action === 1 ? OrderSideEnum.BUY : OrderSideEnum.SELL;
 
     const matchedBots: BotRuntimeState[] = [];
     for (const runtime of this.activeBots.values()) {
@@ -183,8 +163,7 @@ export class SignalConsumerService {
     }
 
     for (const runtime of matchedBots) {
-      const maxStaleness =
-        runtime.maxStalenessMs ?? DEFAULT_MAX_STALENESS_MS[signal.interval];
+      const maxStaleness = runtime.maxStalenessMs ?? DEFAULT_MAX_STALENESS_MS[signal.interval];
 
       // 1. Chặn tín hiệu cũ (tránh xả lệnh sau khi hệ thống sập rồi khởi động lại)
       if (signalAgeMs > maxStaleness) {
@@ -201,39 +180,28 @@ export class SignalConsumerService {
         continue;
       }
 
-      const idempotencyKey = this.buildIdempotencyKey(
-        runtime.botId,
-        signal.signalId,
-      );
+      const idempotencyKey = this.buildIdempotencyKey(runtime.botId, signal.signalId);
 
       try {
-        const isLiveMode =
-          runtime.executionMode &&
-          runtime.executionMode !== ExecutionModeEnum.PAPER;
+        const isLiveMode = runtime.executionMode && runtime.executionMode !== ExecutionModeEnum.PAPER;
         // Bắt buộc đúng thứ tự tham số: (userId, idempotencyKey, dto)
-        const result = await this.orderService.createOrder(
-          runtime.userId,
-          idempotencyKey,
-          {
-            symbol,
-            side,
-            type: OrderTypeEnum.MARKET,
-            quantity: runtime.orderQuantity!,
-            botId: runtime.botId,
-            ...(isLiveMode
-              ? {
-                  executionMode: runtime.executionMode,
-                  credentialId: runtime.credentialId ?? undefined,
-                }
-              : {}),
-          },
-        );
+        const result = await this.orderService.createOrder(runtime.userId, idempotencyKey, {
+          symbol,
+          side,
+          type: OrderTypeEnum.MARKET,
+          quantity: runtime.orderQuantity!,
+          botId: runtime.botId,
+          ...(isLiveMode
+            ? {
+                executionMode: runtime.executionMode,
+                credentialId: runtime.credentialId ?? undefined,
+              }
+            : {}),
+        });
 
         if (result.idempotentReplay) {
           this.totalSkippedDuplicate += 1;
-          this.logger.debug(
-            `[SignalReplay] Bot #${runtime.botId} idempotent replay for [${signal.signalId}]`,
-          );
+          this.logger.debug(`[SignalReplay] Bot #${runtime.botId} idempotent replay for [${signal.signalId}]`);
           continue;
         }
 
@@ -299,10 +267,7 @@ export class SignalConsumerService {
     return 'ACK';
   }
 
-  private async updateBotStats(
-    botId: number,
-    side: OrderSideEnum,
-  ): Promise<void> {
+  private async updateBotStats(botId: number, side: OrderSideEnum): Promise<void> {
     const bot = await this.botConfigRepo.findOne({ where: { id: botId } });
     if (!bot) return;
 

@@ -1,12 +1,6 @@
 import BigNumber from 'bignumber.js';
 import { OrderSideEnum } from 'src/constant/trading.enum';
-import {
-  MatchExecutionResult,
-  MatchFill,
-  OrderBookDepth,
-  OrderBookEntry,
-  OrderBookLevel,
-} from './matching.interface';
+import { MatchExecutionResult, MatchFill, OrderBookDepth, OrderBookEntry, OrderBookLevel } from './matching.interface';
 
 export class OrderBook {
   readonly symbol: string;
@@ -107,10 +101,7 @@ export class OrderBook {
           break;
         }
 
-        const matchQtyBN = BigNumber.minimum(
-          unfilledBN,
-          new BigNumber(bestAsk.unfilledQuantity),
-        );
+        const matchQtyBN = BigNumber.minimum(unfilledBN, new BigNumber(bestAsk.unfilledQuantity));
         const matchPrice = bestAsk.price; // Giá khớp ưu tiên theo Maker (người đặt lệnh trước)
         const quoteAmountBN = matchQtyBN.multipliedBy(new BigNumber(matchPrice));
 
@@ -130,9 +121,7 @@ export class OrderBook {
 
         // Trừ khối lượng còn lại
         unfilledBN = unfilledBN.minus(matchQtyBN);
-        const makerRemainingBN = new BigNumber(bestAsk.unfilledQuantity).minus(
-          matchQtyBN,
-        );
+        const makerRemainingBN = new BigNumber(bestAsk.unfilledQuantity).minus(matchQtyBN);
         bestAsk.unfilledQuantity = makerRemainingBN.toFixed(8);
 
         if (makerRemainingBN.isLessThanOrEqualTo(0)) {
@@ -151,10 +140,7 @@ export class OrderBook {
           break;
         }
 
-        const matchQtyBN = BigNumber.minimum(
-          unfilledBN,
-          new BigNumber(bestBid.unfilledQuantity),
-        );
+        const matchQtyBN = BigNumber.minimum(unfilledBN, new BigNumber(bestBid.unfilledQuantity));
         const matchPrice = bestBid.price; // Giá khớp ưu tiên theo Maker
         const quoteAmountBN = matchQtyBN.multipliedBy(new BigNumber(matchPrice));
 
@@ -173,9 +159,7 @@ export class OrderBook {
         });
 
         unfilledBN = unfilledBN.minus(matchQtyBN);
-        const makerRemainingBN = new BigNumber(bestBid.unfilledQuantity).minus(
-          matchQtyBN,
-        );
+        const makerRemainingBN = new BigNumber(bestBid.unfilledQuantity).minus(matchQtyBN);
         bestBid.unfilledQuantity = makerRemainingBN.toFixed(8);
 
         if (makerRemainingBN.isLessThanOrEqualTo(0)) {
@@ -205,10 +189,7 @@ export class OrderBook {
    * Khớp một lệnh MARKET mới đến (Taker)
    * Khớp trước với Sổ lệnh nội bộ; nếu thiếu thanh khoản, tự động quét theo giá thị trường Binance (Simulated Liquidity)
    */
-  matchMarketOrder(
-    incoming: OrderBookEntry,
-    fallbackMarketPrice?: string,
-  ): MatchExecutionResult {
+  matchMarketOrder(incoming: OrderBookEntry, fallbackMarketPrice?: string): MatchExecutionResult {
     const fills: MatchFill[] = [];
     let unfilledBN = new BigNumber(incoming.unfilledQuantity);
 
@@ -216,10 +197,7 @@ export class OrderBook {
       // 1. Quét sạch các lệnh bán Asks trong sổ lệnh (từ rẻ nhất lên đắt dần)
       while (this.asks.length > 0 && unfilledBN.isGreaterThan(0)) {
         const bestAsk = this.asks[0];
-        const matchQtyBN = BigNumber.minimum(
-          unfilledBN,
-          new BigNumber(bestAsk.unfilledQuantity),
-        );
+        const matchQtyBN = BigNumber.minimum(unfilledBN, new BigNumber(bestAsk.unfilledQuantity));
         const matchPrice = bestAsk.price;
         const quoteAmountBN = matchQtyBN.multipliedBy(new BigNumber(matchPrice));
 
@@ -238,9 +216,7 @@ export class OrderBook {
         });
 
         unfilledBN = unfilledBN.minus(matchQtyBN);
-        const makerRemainingBN = new BigNumber(bestAsk.unfilledQuantity).minus(
-          matchQtyBN,
-        );
+        const makerRemainingBN = new BigNumber(bestAsk.unfilledQuantity).minus(matchQtyBN);
         bestAsk.unfilledQuantity = makerRemainingBN.toFixed(8);
 
         if (makerRemainingBN.isLessThanOrEqualTo(0)) {
@@ -274,10 +250,7 @@ export class OrderBook {
       // 1. Quét sạch các lệnh mua Bids trong sổ lệnh (từ đắt nhất xuống rẻ dần)
       while (this.bids.length > 0 && unfilledBN.isGreaterThan(0)) {
         const bestBid = this.bids[0];
-        const matchQtyBN = BigNumber.minimum(
-          unfilledBN,
-          new BigNumber(bestBid.unfilledQuantity),
-        );
+        const matchQtyBN = BigNumber.minimum(unfilledBN, new BigNumber(bestBid.unfilledQuantity));
         const matchPrice = bestBid.price;
         const quoteAmountBN = matchQtyBN.multipliedBy(new BigNumber(matchPrice));
 
@@ -296,9 +269,7 @@ export class OrderBook {
         });
 
         unfilledBN = unfilledBN.minus(matchQtyBN);
-        const makerRemainingBN = new BigNumber(bestBid.unfilledQuantity).minus(
-          matchQtyBN,
-        );
+        const makerRemainingBN = new BigNumber(bestBid.unfilledQuantity).minus(matchQtyBN);
         bestBid.unfilledQuantity = makerRemainingBN.toFixed(8);
 
         if (makerRemainingBN.isLessThanOrEqualTo(0)) {
@@ -355,9 +326,7 @@ export class OrderBook {
     for (const bid of this.bids) {
       const bidPriceBN = new BigNumber(bid.price);
       if (bidPriceBN.isGreaterThanOrEqualTo(tickPriceBN)) {
-        const quoteAmountBN = new BigNumber(bid.unfilledQuantity).multipliedBy(
-          tickPriceBN,
-        );
+        const quoteAmountBN = new BigNumber(bid.unfilledQuantity).multipliedBy(tickPriceBN);
 
         fills.push({
           makerOrderId: bid.orderId,
@@ -390,9 +359,7 @@ export class OrderBook {
     for (const ask of this.asks) {
       const askPriceBN = new BigNumber(ask.price);
       if (askPriceBN.isLessThanOrEqualTo(tickPriceBN)) {
-        const quoteAmountBN = new BigNumber(ask.unfilledQuantity).multipliedBy(
-          tickPriceBN,
-        );
+        const quoteAmountBN = new BigNumber(ask.unfilledQuantity).multipliedBy(tickPriceBN);
 
         fills.push({
           makerOrderId: ask.orderId,
@@ -434,9 +401,7 @@ export class OrderBook {
         const price = order.price;
         const entry = levelMap.get(price);
         if (entry) {
-          entry.quantityBN = entry.quantityBN.plus(
-            new BigNumber(order.unfilledQuantity),
-          );
+          entry.quantityBN = entry.quantityBN.plus(new BigNumber(order.unfilledQuantity));
           entry.count += 1;
         } else {
           levelMap.set(price, {

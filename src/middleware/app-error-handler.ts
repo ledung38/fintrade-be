@@ -9,11 +9,14 @@ import { winstonLogger } from 'src/logger';
 export class AppException extends HttpException {
   public errorCode: string;
   constructor(err: ERROR_MSG | IAppError, message?: string) {
-    const errObj: IAppError = typeof err === 'string' ? AppError[err] || {
-      code: err,
-      message: err,
-      status: HttpStatus.BAD_REQUEST,
-    } : err;
+    const errObj: IAppError =
+      typeof err === 'string'
+        ? AppError[err] || {
+            code: err,
+            message: err,
+            status: HttpStatus.BAD_REQUEST,
+          }
+        : err;
 
     const { status, ...error } = errObj;
 
@@ -47,7 +50,8 @@ export class AppExistedException extends AppException {
 
 export function AppCatchAxiosException(e: any) {
   if (e?.response?.data) {
-    const logs = typeof e?.response?.data === 'string' ? e?.response?.data.split('</html>') : [JSON.stringify(e.response.data)];
+    const logs =
+      typeof e?.response?.data === 'string' ? e?.response?.data.split('</html>') : [JSON.stringify(e.response.data)];
     if (logs?.length > 1) winstonLogger.error(logs[1]);
     else winstonLogger.error(logs[0]);
   } else {

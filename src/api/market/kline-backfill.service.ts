@@ -2,12 +2,7 @@ import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { ENV } from 'src/config/environment';
 import { BinanceRestService } from './binance-rest.service';
 import { CandleStoreService } from './candle-store.service';
-import {
-  Candlestick,
-  KLINE_INTERVALS,
-  KLINE_INTERVAL_MS,
-  KlineInterval,
-} from './market.interface';
+import { Candlestick, KLINE_INTERVALS, KLINE_INTERVAL_MS, KlineInterval } from './market.interface';
 
 /**
  * Điều phối Warm-up khi khởi động app & Vá lỗ hổng (Gap Backfill) sau mỗi lần WS reconnect.
@@ -26,10 +21,7 @@ export class KlineBackfillService implements OnModuleInit {
   // Short-lived RAM cache cho truy vấn chart on-demand của ~400 altcoin & lịch sử sâu (tránh gọi lặp Binance REST)
   private readonly ON_DEMAND_CACHE_TTL_MS = 10_000;
   private readonly ON_DEMAND_CACHE_MAX_KEYS = 200;
-  private readonly onDemandCache = new Map<
-    string,
-    { expiresAt: number; data: Candlestick[] }
-  >();
+  private readonly onDemandCache = new Map<string, { expiresAt: number; data: Candlestick[] }>();
   private readonly inFlightOnDemand = new Map<string, Promise<Candlestick[]>>();
 
   constructor(
@@ -40,9 +32,7 @@ export class KlineBackfillService implements OnModuleInit {
   onModuleInit(): void {
     // Chạy nền để không chặn NestJS listen port; lỗi mạng không làm crash app
     void this.warmUpAll().catch((err) => {
-      this.logger.warn(
-        `Initial kline warm-up encountered an error: ${(err as Error).message}`,
-      );
+      this.logger.warn(`Initial kline warm-up encountered an error: ${(err as Error).message}`);
     });
   }
 
@@ -72,16 +62,10 @@ export class KlineBackfillService implements OnModuleInit {
       for (const symbol of symbols) {
         for (const interval of intervals) {
           try {
-            const count = await this.warmUpSymbolInterval(
-              symbol,
-              interval,
-              warmupBars,
-            );
+            const count = await this.warmUpSymbolInterval(symbol, interval, warmupBars);
             totalSaved += count;
           } catch (err) {
-            this.logger.warn(
-              `Warm-up failed for ${symbol} ${interval}: ${(err as Error).message}`,
-            );
+            this.logger.warn(`Warm-up failed for ${symbol} ${interval}: ${(err as Error).message}`);
           }
         }
       }
@@ -116,16 +100,10 @@ export class KlineBackfillService implements OnModuleInit {
       for (const symbol of symbols) {
         for (const interval of intervals) {
           try {
-            const patched = await this.warmUpSymbolInterval(
-              symbol,
-              interval,
-              ENV.BINANCE.KLINE_WARMUP_BARS,
-            );
+            const patched = await this.warmUpSymbolInterval(symbol, interval, ENV.BINANCE.KLINE_WARMUP_BARS);
             totalPatched += patched;
           } catch (err) {
-            this.logger.warn(
-              `Gap backfill failed for ${symbol} ${interval}: ${(err as Error).message}`,
-            );
+            this.logger.warn(`Gap backfill failed for ${symbol} ${interval}: ${(err as Error).message}`);
           }
         }
       }
@@ -133,9 +111,7 @@ export class KlineBackfillService implements OnModuleInit {
       this.totalBackfilledCandles += totalPatched;
       this.lastGapBackfillAt = new Date().toISOString();
       if (totalPatched > 0) {
-        this.logger.log(
-          `Gap backfill after WS reconnect patched ${totalPatched} closed candles.`,
-        );
+        this.logger.log(`Gap backfill after WS reconnect patched ${totalPatched} closed candles.`);
       }
     } finally {
       this.isRunning = false;
@@ -156,15 +132,8 @@ export class KlineBackfillService implements OnModuleInit {
     warmupBars = ENV.BINANCE.KLINE_WARMUP_BARS,
   ): Promise<number> {
     const upperSymbol = symbol.toUpperCase();
-    const loadedFromDb = await this.candleStore.loadBufferFromDb(
-      upperSymbol,
-      interval,
-      warmupBars,
-    );
-    const latestOpenTime = await this.candleStore.getLatestOpenTime(
-      upperSymbol,
-      interval,
-    );
+    const loadedFromDb = await this.candleStore.loadBufferFromDb(upperSymbol, interval, warmupBars);
+    const latestOpenTime = await this.candleStore.getLatestOpenTime(upperSymbol, interval);
 
     const now = Date.now();
     const stepMs = KLINE_INTERVAL_MS[interval];
@@ -187,12 +156,7 @@ export class KlineBackfillService implements OnModuleInit {
       return 0;
     }
 
-    const missingCandles = await this.binanceRest.fetchKlinesRange(
-      upperSymbol,
-      interval,
-      nextExpectedOpenTime,
-      now,
-    );
+    const missingCandles = await this.binanceRest.fetchKlinesRange(upperSymbol, interval, nextExpectedOpenTime, now);
     return await this.candleStore.saveClosedCandlesBatch(missingCandles);
   }
 
@@ -209,16 +173,10 @@ export class KlineBackfillService implements OnModuleInit {
       const symbol = rawSym.toUpperCase();
       for (const interval of intervals) {
         try {
-          const count = await this.warmUpSymbolInterval(
-            symbol,
-            interval,
-            warmupBars,
-          );
+          const count = await this.warmUpSymbolInterval(symbol, interval, warmupBars);
           totalSaved += count;
         } catch (err) {
-          this.logger.warn(
-            `Demand warm-up failed for ${symbol} ${interval}: ${(err as Error).message}`,
-          );
+          this.logger.warn(`Demand warm-up failed for ${symbol} ${interval}: ${(err as Error).message}`);
         }
       }
     }
@@ -242,12 +200,7 @@ export class KlineBackfillService implements OnModuleInit {
     const safeLimit = Math.min(Math.max(limit, 1), 1000);
 
     // 1. Đọc từ CandleStore nội bộ (RAM -> PostgreSQL)
-    const stored = await this.candleStore.getClosedCandles(
-      upperSymbol,
-      interval,
-      safeLimit,
-      endTime,
-    );
+    const stored = await this.candleStore.getClosedCandles(upperSymbol, interval, safeLimit, endTime);
 
     // Fast path: kho nội bộ đã đáp ứng đủ số nến yêu cầu
     if (stored.length >= safeLimit) {

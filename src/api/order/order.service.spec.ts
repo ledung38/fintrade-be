@@ -1,18 +1,9 @@
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
-import {
-  BadRequestException,
-  ConflictException,
-  ServiceUnavailableException,
-} from '@nestjs/common';
+import { BadRequestException, ConflictException, ServiceUnavailableException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { AccountService } from 'src/api/account/account.service';
 import { CandleAggregatorService } from 'src/api/market/candle-aggregator.service';
-import {
-  CurrencyEnum,
-  OrderSideEnum,
-  OrderStatusEnum,
-  OrderTypeEnum,
-} from 'src/constant/trading.enum';
+import { CurrencyEnum, OrderSideEnum, OrderStatusEnum, OrderTypeEnum } from 'src/constant/trading.enum';
 import { Order } from 'src/entities/order.entity';
 import { DataSource, EntityManager } from 'typeorm';
 import { OrderRabbitmqService } from './order-rabbitmq.service';
@@ -245,9 +236,7 @@ describe('OrderService (Order Submission, Idempotency & RabbitMQ Worker)', () =>
       ).rejects.toThrow(BadRequestException);
 
       // Should release Redis lock so user can retry when market data recovers
-      expect(mockCacheManager.del).toHaveBeenCalledWith(
-        'fintrade:idempotency:order:1:key-market-stale',
-      );
+      expect(mockCacheManager.del).toHaveBeenCalledWith('fintrade:idempotency:order:1:key-market-stale');
     });
 
     it('should rollback order and clear Redis lock when RabbitMQ is unavailable', async () => {
@@ -265,9 +254,7 @@ describe('OrderService (Order Submission, Idempotency & RabbitMQ Worker)', () =>
       ).rejects.toThrow(ServiceUnavailableException);
 
       expect(mockOrderRepo.delete).toHaveBeenCalledWith({ id: 101 });
-      expect(mockCacheManager.del).toHaveBeenCalledWith(
-        'fintrade:idempotency:order:1:key-rmq-down',
-      );
+      expect(mockCacheManager.del).toHaveBeenCalledWith('fintrade:idempotency:order:1:key-rmq-down');
     });
   });
 
@@ -350,9 +337,7 @@ describe('OrderService (Order Submission, Idempotency & RabbitMQ Worker)', () =>
         getOne: jest.fn().mockResolvedValue(queuedOrder),
       });
 
-      mockAccountService.lockBalance.mockRejectedValue(
-        new BadRequestException('Số dư khả dụng không đủ'),
-      );
+      mockAccountService.lockBalance.mockRejectedValue(new BadRequestException('Số dư khả dụng không đủ'));
 
       const ackResult = await service.processQueuedOrder(queueMessage);
 
@@ -369,9 +354,7 @@ describe('OrderService (Order Submission, Idempotency & RabbitMQ Worker)', () =>
     });
 
     it('should return DEAD_LETTER on unexpected infrastructure error so RabbitMQ routes to orders.dlq', async () => {
-      (mockDataSource.transaction as jest.Mock).mockRejectedValue(
-        new Error('Connection terminated unexpectedly'),
-      );
+      (mockDataSource.transaction as jest.Mock).mockRejectedValue(new Error('Connection terminated unexpectedly'));
 
       const result = await service.processQueuedOrder(queueMessage);
       expect(result).toBe('DEAD_LETTER');

@@ -17,12 +17,7 @@ import { BinanceLiveExecutionAdapter } from 'src/api/execution/binance-live.adap
 import { ExchangeCredentialService } from 'src/api/execution/exchange-credential.service';
 import { ExecutionOrderResult } from 'src/api/execution/execution.interface';
 import { CandleAggregatorService } from 'src/api/market/candle-aggregator.service';
-import {
-  ExecutionModeEnum,
-  OrderSideEnum,
-  OrderStatusEnum,
-  OrderTypeEnum,
-} from 'src/constant/trading.enum';
+import { ExecutionModeEnum, OrderSideEnum, OrderStatusEnum, OrderTypeEnum } from 'src/constant/trading.enum';
 import { CreateOrderDto } from 'src/dto/order-dto/create-order.dto';
 import { GetOrdersDto } from 'src/dto/order-dto/get-orders.dto';
 import { PageDto, PageMetaDto } from 'src/dto/paginate.dto';
@@ -30,12 +25,7 @@ import { Order } from 'src/entities/order.entity';
 import { Trade } from 'src/entities/trade.entity';
 import { DataSource, EntityManager, In } from 'typeorm';
 import { OrderRabbitmqService } from './order-rabbitmq.service';
-import {
-  IdempotencyCacheRecord,
-  OrderDomainEvent,
-  OrderEventRoutingKey,
-  OrderQueueMessage,
-} from './order.interface';
+import { IdempotencyCacheRecord, OrderDomainEvent, OrderEventRoutingKey, OrderQueueMessage } from './order.interface';
 
 @Injectable()
 export class OrderService implements OnModuleInit {
@@ -56,9 +46,7 @@ export class OrderService implements OnModuleInit {
   ) {}
 
   async onModuleInit() {
-    await this.rabbitmqService.registerOrderConsumer((msg) =>
-      this.processQueuedOrder(msg),
-    );
+    await this.rabbitmqService.registerOrderConsumer((msg) => this.processQueuedOrder(msg));
   }
 
   private buildIdempotencyCacheKey(userId: number, key: string): string {
@@ -78,9 +66,7 @@ export class OrderService implements OnModuleInit {
   ): Promise<{ order: Order; idempotentReplay: boolean }> {
     const idempotencyKey = rawIdempotencyKey?.trim();
     if (!idempotencyKey) {
-      throw new BadRequestException(
-        'Header Idempotency-Key là bắt buộc để chống trùng lặp lệnh',
-      );
+      throw new BadRequestException('Header Idempotency-Key là bắt buộc để chống trùng lặp lệnh');
     }
     if (idempotencyKey.length > 64) {
       throw new BadRequestException('Idempotency-Key tối đa 64 ký tự');
@@ -95,9 +81,7 @@ export class OrderService implements OnModuleInit {
         return { order: cached.order, idempotentReplay: true };
       }
       if (cached.status === 'PROCESSING') {
-        throw new ConflictException(
-          'Yêu cầu với Idempotency-Key này đang được xử lý, vui lòng không gửi trùng lặp',
-        );
+        throw new ConflictException('Yêu cầu với Idempotency-Key này đang được xử lý, vui lòng không gửi trùng lặp');
       }
     }
 
@@ -108,9 +92,7 @@ export class OrderService implements OnModuleInit {
     });
     if (existingOrder) {
       if (existingOrder.userId !== userId) {
-        throw new ConflictException(
-          'Idempotency-Key đã được sử dụng bởi một giao dịch khác',
-        );
+        throw new ConflictException('Idempotency-Key đã được sử dụng bởi một giao dịch khác');
       }
       await this.cacheManager.set(
         cacheKey,
@@ -142,14 +124,10 @@ export class OrderService implements OnModuleInit {
       const symbol = dto.symbol.toUpperCase();
       const symbolInfo =
         this.candleAggregator.getSymbolInfo?.(symbol) ??
-        this.candleAggregator
-          .getSupportedSymbols()
-          .find((item) => item.symbol === symbol);
+        this.candleAggregator.getSupportedSymbols().find((item) => item.symbol === symbol);
 
       if (!symbolInfo) {
-        throw new BadRequestException(
-          `Cặp giao dịch ${symbol} không được hỗ trợ`,
-        );
+        throw new BadRequestException(`Cặp giao dịch ${symbol} không được hỗ trợ`);
       }
 
       // 5. Validate khối lượng bằng BigNumber
@@ -171,10 +149,7 @@ export class OrderService implements OnModuleInit {
       } else {
         // MARKET Order: Bắt buộc kiểm tra độ tươi của dữ liệu thị trường Binance
         const latestTick = this.candleAggregator.getLatestPrice(symbol);
-        if (
-          !latestTick ||
-          Date.now() - latestTick.timestamp > this.MARKET_DATA_STALE_MS
-        ) {
+        if (!latestTick || Date.now() - latestTick.timestamp > this.MARKET_DATA_STALE_MS) {
           throw new BadRequestException(
             'MARKET_DATA_STALE: Tạm ngừng lệnh MARKET do dữ liệu thị trường chưa sẵn sàng hoặc bị trễ',
           );
@@ -189,23 +164,18 @@ export class OrderService implements OnModuleInit {
 
       if (isLiveMode) {
         if (!dto.credentialId) {
-          throw new BadRequestException(
-            `credentialId là bắt buộc khi đặt lệnh ở chế độ ${executionMode}`,
-          );
+          throw new BadRequestException(`credentialId là bắt buộc khi đặt lệnh ở chế độ ${executionMode}`);
         }
         if (!this.credentialService || !this.binanceLiveAdapter) {
-          throw new ServiceUnavailableException(
-            'Binance Live Execution Adapter chưa được kích hoạt',
-          );
+          throw new ServiceUnavailableException('Binance Live Execution Adapter chưa được kích hoạt');
         }
 
         // Xác thực quyền sở hữu key + môi trường + Pre-Trade Risk Guard (Kill Switch & Max Notional)
-        const decryptedCred =
-          await this.credentialService.getDecryptedCredential(
-            userId,
-            dto.credentialId,
-            executionMode,
-          );
+        const decryptedCred = await this.credentialService.getDecryptedCredential(
+          userId,
+          dto.credentialId,
+          executionMode,
+        );
         const riskErr = this.binanceLiveAdapter.validatePreTradeRisk(
           {
             symbol,
@@ -226,9 +196,7 @@ export class OrderService implements OnModuleInit {
 
       // 7. Tính toán tài sản cần ký quỹ bằng BigNumber (tuyệt đối không dùng float)
       const lockedCurrency: string =
-        dto.side === OrderSideEnum.BUY
-          ? symbolInfo.quoteCurrency
-          : symbolInfo.baseCurrency;
+        dto.side === OrderSideEnum.BUY ? symbolInfo.quoteCurrency : symbolInfo.baseCurrency;
 
       const requiredLockAmount = isLiveMode
         ? '0.00000000'
@@ -313,15 +281,10 @@ export class OrderService implements OnModuleInit {
    * Tiêu thụ lệnh từ orders.queue -> Khóa tiền ký quỹ qua AccountService (SELECT FOR UPDATE)
    * -> Chuyển trạng thái sang PENDING (hoặc REJECTED nếu không đủ số dư)
    */
-  async processQueuedOrder(
-    message: OrderQueueMessage,
-  ): Promise<'ACK' | 'DEAD_LETTER'> {
+  async processQueuedOrder(message: OrderQueueMessage): Promise<'ACK' | 'DEAD_LETTER'> {
     // Rẽ nhánh TUYỆT ĐỐI cho Live Trading (BINANCE_TESTNET / BINANCE_LIVE):
     // Bỏ qua hoàn toàn ví ảo AccountService & MatchingService nội bộ!
-    if (
-      message.executionMode &&
-      message.executionMode !== ExecutionModeEnum.PAPER
-    ) {
+    if (message.executionMode && message.executionMode !== ExecutionModeEnum.PAPER) {
       return await this.processLiveQueuedOrder(message);
     }
 
@@ -336,17 +299,13 @@ export class OrderService implements OnModuleInit {
           .getOne();
 
         if (!order) {
-          this.logger.warn(
-            `Order #${message.orderId} not found during worker processing. Skipping.`,
-          );
+          this.logger.warn(`Order #${message.orderId} not found during worker processing. Skipping.`);
           return;
         }
 
         // Idempotent Worker Guard: Tránh xử lý lại message đã xử lý
         if (order.status !== OrderStatusEnum.QUEUED) {
-          this.logger.log(
-            `Order #${order.id} already in status [${order.status}]. Skipping duplicate delivery.`,
-          );
+          this.logger.log(`Order #${order.id} already in status [${order.status}]. Skipping duplicate delivery.`);
           return;
         }
 
@@ -369,10 +328,7 @@ export class OrderService implements OnModuleInit {
           postCommitEvent = this.buildOrderEvent('order.pending', order);
         } catch (err) {
           // Lỗi nghiệp vụ (không đủ số dư / không tìm thấy tài khoản) -> REJECT & ACK (không đẩy vào DLQ)
-          if (
-            err instanceof BadRequestException ||
-            err instanceof NotFoundException
-          ) {
+          if (err instanceof BadRequestException || err instanceof NotFoundException) {
             order.status = OrderStatusEnum.REJECTED;
             order.lockedAmount = '0.00000000';
             order.rejectReason = err.message.slice(0, 255);
@@ -393,9 +349,7 @@ export class OrderService implements OnModuleInit {
 
       return 'ACK';
     } catch (err) {
-      this.logger.error(
-        `System error processing queued order #${message.orderId}: ${(err as Error).message}`,
-      );
+      this.logger.error(`System error processing queued order #${message.orderId}: ${(err as Error).message}`);
       return 'DEAD_LETTER';
     }
   }
@@ -406,9 +360,7 @@ export class OrderService implements OnModuleInit {
    * - Gửi thẳng qua BinanceLiveExecutionAdapter (HMAC-SHA256 + newClientOrderId + Risk Guard).
    * - Lưu Trade thực tế & phát `order.live_updated` về UI.
    */
-  private async processLiveQueuedOrder(
-    message: OrderQueueMessage,
-  ): Promise<'ACK' | 'DEAD_LETTER'> {
+  private async processLiveQueuedOrder(message: OrderQueueMessage): Promise<'ACK' | 'DEAD_LETTER'> {
     try {
       const orderRepo = this.dataSource.getRepository(Order);
       const order = await orderRepo.findOne({ where: { id: message.orderId } });
@@ -419,14 +371,9 @@ export class OrderService implements OnModuleInit {
         return 'ACK';
       }
 
-      if (
-        !order.credentialId ||
-        !this.credentialService ||
-        !this.binanceLiveAdapter
-      ) {
+      if (!order.credentialId || !this.credentialService || !this.binanceLiveAdapter) {
         order.status = OrderStatusEnum.REJECTED;
-        order.rejectReason =
-          'Thiếu Exchange Credential hoặc Live Execution Adapter';
+        order.rejectReason = 'Thiếu Exchange Credential hoặc Live Execution Adapter';
         await orderRepo.save(order);
         await this.emitOrderEvent('order.rejected', order);
         return 'ACK';
@@ -439,30 +386,19 @@ export class OrderService implements OnModuleInit {
       );
       const latestTick = this.candleAggregator.getLatestPrice(order.symbol);
 
-      const execResult = await this.binanceLiveAdapter.placeOrder(
-        order,
-        credential,
-        latestTick?.price,
-      );
+      const execResult = await this.binanceLiveAdapter.placeOrder(order, credential, latestTick?.price);
 
-      const updatedOrder = await this.persistLiveExecutionResult(
-        order.id,
-        execResult,
-      );
+      const updatedOrder = await this.persistLiveExecutionResult(order.id, execResult);
 
       if (updatedOrder) {
         const routingKey: OrderEventRoutingKey =
-          updatedOrder.status === OrderStatusEnum.REJECTED
-            ? 'order.rejected'
-            : 'order.live_updated';
+          updatedOrder.status === OrderStatusEnum.REJECTED ? 'order.rejected' : 'order.live_updated';
         await this.emitOrderEvent(routingKey, updatedOrder);
       }
 
       return 'ACK';
     } catch (err) {
-      this.logger.error(
-        `System error executing live order #${message.orderId}: ${(err as Error).message}`,
-      );
+      this.logger.error(`System error executing live order #${message.orderId}: ${(err as Error).message}`);
       return 'DEAD_LETTER';
     }
   }
@@ -470,10 +406,7 @@ export class OrderService implements OnModuleInit {
   /**
    * Lưu đồng bộ kết quả thực thi thực tế từ Binance (Order status + Fills -> bảng Trade)
    */
-  private async persistLiveExecutionResult(
-    orderId: number,
-    result: ExecutionOrderResult,
-  ): Promise<Order | null> {
+  private async persistLiveExecutionResult(orderId: number, result: ExecutionOrderResult): Promise<Order | null> {
     return await this.dataSource.transaction(async (manager: EntityManager) => {
       const order = await manager
         .createQueryBuilder(Order, 'ord')
@@ -533,11 +466,7 @@ export class OrderService implements OnModuleInit {
   /**
    * Chờ lệnh Live (Testnet/Production) hoàn tất xử lý từ RabbitMQ worker (phục vụ Sell-First -> Buy-After)
    */
-  async waitForLiveOrderCompletion(
-    orderId: number,
-    timeoutMs = 8000,
-    pollIntervalMs = 150,
-  ): Promise<Order | null> {
+  async waitForLiveOrderCompletion(orderId: number, timeoutMs = 8000, pollIntervalMs = 150): Promise<Order | null> {
     const deadline = Date.now() + timeoutMs;
     const repo = this.dataSource.getRepository(Order);
 
@@ -558,11 +487,7 @@ export class OrderService implements OnModuleInit {
    */
   @Cron('*/30 * * * * *')
   async reconcilePendingLiveOrders(): Promise<number> {
-    if (
-      this.isReconcilingLive ||
-      !this.credentialService ||
-      !this.binanceLiveAdapter
-    ) {
+    if (this.isReconcilingLive || !this.credentialService || !this.binanceLiveAdapter) {
       return 0;
     }
 
@@ -572,14 +497,8 @@ export class OrderService implements OnModuleInit {
     try {
       const openLiveOrders = await this.dataSource.getRepository(Order).find({
         where: {
-          executionMode: In([
-            ExecutionModeEnum.BINANCE_TESTNET,
-            ExecutionModeEnum.BINANCE_LIVE,
-          ]),
-          status: In([
-            OrderStatusEnum.PENDING,
-            OrderStatusEnum.PARTIALLY_FILLED,
-          ]),
+          executionMode: In([ExecutionModeEnum.BINANCE_TESTNET, ExecutionModeEnum.BINANCE_LIVE]),
+          status: In([OrderStatusEnum.PENDING, OrderStatusEnum.PARTIALLY_FILLED]),
         },
         take: 50,
       });
@@ -594,23 +513,15 @@ export class OrderService implements OnModuleInit {
           );
           const remote = await this.binanceLiveAdapter.queryOrder(ord, cred);
 
-          if (
-            remote.status !== ord.status ||
-            remote.filledQuantity !== ord.filledQuantity
-          ) {
-            const updated = await this.persistLiveExecutionResult(
-              ord.id,
-              remote,
-            );
+          if (remote.status !== ord.status || remote.filledQuantity !== ord.filledQuantity) {
+            const updated = await this.persistLiveExecutionResult(ord.id, remote);
             if (updated) {
               updatedCount += 1;
               await this.emitOrderEvent('order.live_updated', updated);
             }
           }
         } catch (err) {
-          this.logger.warn(
-            `Reconcile live order #${ord.id} failed: ${(err as Error).message}`,
-          );
+          this.logger.warn(`Reconcile live order #${ord.id} failed: ${(err as Error).message}`);
         }
       }
     } finally {
@@ -643,33 +554,17 @@ export class OrderService implements OnModuleInit {
       }
 
       if (order.status === OrderStatusEnum.QUEUED) {
-        throw new BadRequestException(
-          'Lệnh đang được xử lý trong hàng đợi, vui lòng thử lại sau giây lát',
-        );
+        throw new BadRequestException('Lệnh đang được xử lý trong hàng đợi, vui lòng thử lại sau giây lát');
       }
 
-      if (
-        order.status !== OrderStatusEnum.PENDING &&
-        order.status !== OrderStatusEnum.PARTIALLY_FILLED
-      ) {
-        throw new BadRequestException(
-          `Không thể hủy lệnh đang ở trạng thái ${order.status}`,
-        );
+      if (order.status !== OrderStatusEnum.PENDING && order.status !== OrderStatusEnum.PARTIALLY_FILLED) {
+        throw new BadRequestException(`Không thể hủy lệnh đang ở trạng thái ${order.status}`);
       }
 
-      if (
-        order.executionMode &&
-        order.executionMode !== ExecutionModeEnum.PAPER
-      ) {
+      if (order.executionMode && order.executionMode !== ExecutionModeEnum.PAPER) {
         isLiveOrder = true;
-        if (
-          !order.credentialId ||
-          !this.credentialService ||
-          !this.binanceLiveAdapter
-        ) {
-          throw new ServiceUnavailableException(
-            'Binance Live Execution Adapter chưa sẵn sàng để hủy lệnh',
-          );
+        if (!order.credentialId || !this.credentialService || !this.binanceLiveAdapter) {
+          throw new ServiceUnavailableException('Binance Live Execution Adapter chưa sẵn sàng để hủy lệnh');
         }
 
         const cred = await this.credentialService.getDecryptedCredential(
@@ -677,10 +572,7 @@ export class OrderService implements OnModuleInit {
           order.credentialId,
           order.executionMode,
         );
-        const cancelRes = await this.binanceLiveAdapter.cancelOrder(
-          order,
-          cred,
-        );
+        const cancelRes = await this.binanceLiveAdapter.cancelOrder(order, cred);
         order.status = cancelRes.status;
         order.filledQuantity = cancelRes.filledQuantity;
         return await manager.save(Order, order);
@@ -703,20 +595,14 @@ export class OrderService implements OnModuleInit {
       return await manager.save(Order, order);
     });
 
-    await this.emitOrderEvent(
-      isLiveOrder ? 'order.live_updated' : 'order.cancelled',
-      cancelledOrder,
-    );
+    await this.emitOrderEvent(isLiveOrder ? 'order.live_updated' : 'order.cancelled', cancelledOrder);
     return cancelledOrder;
   }
 
   /**
    * Lấy danh sách lệnh giao dịch của người dùng (phân trang & lọc)
    */
-  async getOrders(
-    userId: number,
-    query: GetOrdersDto,
-  ): Promise<PageDto<Order>> {
+  async getOrders(userId: number, query: GetOrdersDto): Promise<PageDto<Order>> {
     const qb = this.dataSource
       .getRepository(Order)
       .createQueryBuilder('ord')
@@ -762,10 +648,7 @@ export class OrderService implements OnModuleInit {
     return order;
   }
 
-  private buildOrderEvent(
-    event: OrderEventRoutingKey,
-    order: Order,
-  ): OrderDomainEvent {
+  private buildOrderEvent(event: OrderEventRoutingKey, order: Order): OrderDomainEvent {
     return {
       event,
       orderId: order.id,
@@ -785,10 +668,7 @@ export class OrderService implements OnModuleInit {
     };
   }
 
-  private async emitOrderEvent(
-    event: OrderEventRoutingKey,
-    order: Order,
-  ): Promise<void> {
+  private async emitOrderEvent(event: OrderEventRoutingKey, order: Order): Promise<void> {
     await this.rabbitmqService.publishEvent(this.buildOrderEvent(event, order));
   }
 }

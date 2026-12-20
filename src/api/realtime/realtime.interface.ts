@@ -2,8 +2,7 @@ export const CENTRIFUGO_CHANNELS = {
   ticks: (symbol: string) => `public:ticks:${symbol.toUpperCase()}`,
   orderbook: (symbol: string) => `public:orderbook:${symbol.toUpperCase()}`,
   trades: (symbol: string) => `public:trades:${symbol.toUpperCase()}`,
-  candles: (symbol: string, interval: string) =>
-    `public:candles:${symbol.toUpperCase()}:${interval}`,
+  candles: (symbol: string, interval: string) => `public:candles:${symbol.toUpperCase()}:${interval}`,
   personal: (userId: number | string) => `personal:${userId}`,
 };
 
