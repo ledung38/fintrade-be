@@ -22,7 +22,7 @@ import { GetOrdersDto, OrderResponseDto } from 'src/dto/order-dto/get-orders.dto
 import { OrderRabbitmqService } from './order-rabbitmq.service';
 import { OrderService } from './order.service';
 
-@IsAuthController('orders', 'Orders & RabbitMQ Processing', true)
+@IsAuthController('orders', 'Orders & RabbitMQ Processing', true, false)
 export class OrderController {
   constructor(
     private readonly orderService: OrderService,

@@ -24,6 +24,7 @@ import { ExchangeCredentialService } from './exchange-credential.service';
   'exchange/credentials',
   'Exchange API Keys & Live Risk Controls (Binance Testnet / Live)',
   true,
+  false,
 )
 export class ExchangeCredentialController {
   constructor(private readonly credentialService: ExchangeCredentialService) {}

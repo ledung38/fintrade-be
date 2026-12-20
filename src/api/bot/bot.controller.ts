@@ -42,6 +42,7 @@ function parseExecutionMode(raw?: string): ExecutionModeEnum {
 @IsAuthController(
   'bots',
   'Automated Trading Bots (Grid & External Alpha Signals)',
+  true,
   false,
 )
 export class BotController {
@@ -62,7 +63,7 @@ export class BotController {
     httpStatus: HttpStatus.CREATED,
   })
   async createBot(@Body() dto: CreateBotDto, @Req() req: RequestAuth) {
-    const userId = req.user?.userId || 1;
+    const userId = req.user.userId;
     return await this.botService.createBot(userId, dto);
   }
 
@@ -76,7 +77,7 @@ export class BotController {
     httpStatus: HttpStatus.OK,
   })
   async getUserBots(@Req() req: RequestAuth) {
-    const userId = req.user?.userId || 1;
+    const userId = req.user.userId;
     return await this.botService.getUserBots(userId);
   }
 
@@ -108,7 +109,7 @@ export class BotController {
     @Query('range') rangeRaw: string | undefined,
     @Req() req: RequestAuth,
   ) {
-    const userId = req.user?.userId || 1;
+    const userId = req.user.userId;
     const ids = (botIdsRaw || '')
       .split(',')
       .map((s) => Number(s.trim()))
@@ -136,7 +137,7 @@ export class BotController {
     @Query('benchmark') benchmarkRaw: string | undefined,
     @Req() req: RequestAuth,
   ) {
-    const userId = req.user?.userId || 1;
+    const userId = req.user.userId;
     const includeBenchmark = benchmarkRaw !== 'false';
     return await this.botAnalyticsService.getPersonalEquityHistory(
       userId,
@@ -161,7 +162,7 @@ export class BotController {
     @Param('id', ParseIntPipe) id: number,
     @Req() req: RequestAuth,
   ) {
-    const userId = req.user?.userId || 1;
+    const userId = req.user.userId;
     return await this.botService.getBotPositions(userId, id);
   }
 
@@ -179,7 +180,7 @@ export class BotController {
     @Query('limit') limitRaw: string | undefined,
     @Req() req: RequestAuth,
   ) {
-    const userId = req.user?.userId || 1;
+    const userId = req.user.userId;
     const parsedLimit = limitRaw ? Number(limitRaw) : 100;
     const limit = Number.isFinite(parsedLimit) ? parsedLimit : 100;
     return await this.botAnalyticsService.getBotTrades(userId, id, limit);
@@ -199,7 +200,7 @@ export class BotController {
     @Param('id', ParseIntPipe) id: number,
     @Req() req: RequestAuth,
   ) {
-    const userId = req.user?.userId || 1;
+    const userId = req.user.userId;
     return await this.botAnalyticsService.auditBotProfit(userId, id);
   }
 
@@ -219,7 +220,7 @@ export class BotController {
     @Query('benchmark') benchmarkRaw: string | undefined,
     @Req() req: RequestAuth,
   ) {
-    const userId = req.user?.userId || 1;
+    const userId = req.user.userId;
     const includeBenchmark = benchmarkRaw === 'true';
     return await this.botAnalyticsService.getBotEquityHistory(
       userId,
@@ -242,7 +243,7 @@ export class BotController {
     @Param('id', ParseIntPipe) id: number,
     @Req() req: RequestAuth,
   ) {
-    const userId = req.user?.userId || 1;
+    const userId = req.user.userId;
     return await this.botService.getBotById(userId, id);
   }
 
@@ -261,7 +262,7 @@ export class BotController {
     @Param('id', ParseIntPipe) id: number,
     @Req() req: RequestAuth,
   ) {
-    const userId = req.user?.userId || 1;
+    const userId = req.user.userId;
     return await this.botService.startBot(userId, id);
   }
 
@@ -280,7 +281,7 @@ export class BotController {
     @Param('id', ParseIntPipe) id: number,
     @Req() req: RequestAuth,
   ) {
-    const userId = req.user?.userId || 1;
+    const userId = req.user.userId;
     return await this.botService.stopBot(userId, id);
   }
 
@@ -297,7 +298,7 @@ export class BotController {
     @Param('id', ParseIntPipe) id: number,
     @Req() req: RequestAuth,
   ) {
-    const userId = req.user?.userId || 1;
+    const userId = req.user.userId;
     await this.botService.deleteBot(userId, id);
     return { success: true };
   }

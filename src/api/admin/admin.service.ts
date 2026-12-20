@@ -7,6 +7,7 @@ import { ChangePasswordAdminDto } from 'src/dto/admin-dto/change-password-admin-
 import { CreateNewAdminDto } from 'src/dto/admin-dto/create-new-admin-dto';
 import { GetAllAdminDto } from 'src/dto/admin-dto/get-all-admin-dto';
 import { LoginAdminDto } from 'src/dto/admin-dto/login-admin-dto';
+import { RegisterAdminDto } from 'src/dto/admin-dto/register-admin-dto';
 import { UpdateAdminDto } from 'src/dto/admin-dto/update-admin-dto';
 import { GetUploadListResponse } from 'src/dto/common-response.dto';
 import { PageDto, PageMetaDto } from 'src/dto/paginate.dto';
@@ -38,6 +39,39 @@ export class AdminService {
     if (!isPasswordMatch) throw new AppException(ERROR_MSG.PASSWORD_NOT_CORRECT);
 
     const data = await HashUtil.signAccessToken(admin.id, admin.username, this.jwtService);
+    const cacheKeyAuth = GenerateUtil.keyAuth(data.payload);
+    await this.cacheManager.del(cacheKeyAuth);
+
+    return data;
+  };
+
+  register = async (body: RegisterAdminDto) => {
+    const username = body.username.trim();
+    const email = body.email?.trim() || null;
+
+    const usernameExisted = await adminHelper.isUserNameExisted(username);
+    if (usernameExisted) throw new AppExistedException('username', { username });
+
+    if (email) {
+      const emailExisted = await adminHelper.isEmailExisted(email);
+      if (emailExisted) throw new AppExistedException('email', { email });
+    }
+
+    const role = await roleHelper.getRoleByCode(RoleCode.USER);
+    if (!role) throw new App404Exception('roleCode', { roleCode: RoleCode.USER });
+
+    let newUser = new Admin();
+    newUser.username = username;
+    newUser.email = email;
+    newUser.fullName = body.fullName.trim();
+    newUser.phoneNumber = body.phoneNumber?.trim() || null;
+    newUser.password = await HashUtil.hashPassword(body.password);
+    newUser.roleId = role.id;
+    newUser.isSupperAdmin = false;
+    newUser.parentId = null;
+    newUser = await newUser.save();
+
+    const data = await HashUtil.signAccessToken(newUser.id, newUser.username, this.jwtService);
     const cacheKeyAuth = GenerateUtil.keyAuth(data.payload);
     await this.cacheManager.del(cacheKeyAuth);
 
