@@ -1,0 +1,8 @@
+#!/usr/bin/env sh
+. "$(dirname -- "$0")/_/husky.sh"
+
+echo "[pre-push] Running Jest unit tests..."
+npm run test -- --runInBand
+
+echo "[pre-push] Running production build..."
+npm run build
