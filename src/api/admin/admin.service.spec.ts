@@ -34,20 +34,23 @@ describe('AdminService - register', () => {
       .mockResolvedValue({ id: 3, code: RoleCode.USER } as any);
     jest.spyOn(HashUtil, 'hashPassword').mockResolvedValue('hashed-secret');
 
+    let savedEntity: Admin | undefined;
     const saveSpy = jest
       .spyOn(Admin.prototype, 'save')
       .mockImplementation(async function (this: Admin) {
         this.id = 42;
+        savedEntity = this;
         return this;
       });
 
     const tokenResult = {
-      accessToken: 'jwt-token-42',
       payload: { sub: 42, username: 'trader01' },
+      token: 'jwt-token-42',
+      expiresIn: '7d',
     };
     jest
       .spyOn(HashUtil, 'signAccessToken')
-      .mockResolvedValue(tokenResult as any);
+      .mockResolvedValue(tokenResult);
 
     const result = await service.register({
       username: ' trader01 ',
@@ -63,15 +66,15 @@ describe('AdminService - register', () => {
     expect(HashUtil.hashPassword).toHaveBeenCalledWith('MyPassword@123');
 
     expect(saveSpy).toHaveBeenCalledTimes(1);
-    const savedEntity = saveSpy.mock.instances[0] as Admin;
-    expect(savedEntity.username).toBe('trader01');
-    expect(savedEntity.email).toBe('trader01@example.com');
-    expect(savedEntity.fullName).toBe('Nguyen Van A');
-    expect(savedEntity.phoneNumber).toBe('+84328111597');
-    expect(savedEntity.password).toBe('hashed-secret');
-    expect(savedEntity.roleId).toBe(3);
-    expect(savedEntity.isSupperAdmin).toBe(false);
-    expect(savedEntity.parentId).toBeNull();
+    expect(savedEntity).toBeDefined();
+    expect(savedEntity!.username).toBe('trader01');
+    expect(savedEntity!.email).toBe('trader01@example.com');
+    expect(savedEntity!.fullName).toBe('Nguyen Van A');
+    expect(savedEntity!.phoneNumber).toBe('+84328111597');
+    expect(savedEntity!.password).toBe('hashed-secret');
+    expect(savedEntity!.roleId).toBe(3);
+    expect(savedEntity!.isSupperAdmin).toBe(false);
+    expect(savedEntity!.parentId).toBeNull();
 
     expect(HashUtil.signAccessToken).toHaveBeenCalledWith(42, 'trader01', jwtService);
     expect(cacheManager.del).toHaveBeenCalledTimes(1);
