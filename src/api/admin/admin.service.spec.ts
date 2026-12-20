@@ -46,7 +46,7 @@ describe('AdminService - register', () => {
     const tokenResult = {
       payload: { sub: 42, username: 'trader01' },
       token: 'jwt-token-42',
-      expiresIn: '7d',
+      expiresIn: 604800,
     };
     jest
       .spyOn(HashUtil, 'signAccessToken')
