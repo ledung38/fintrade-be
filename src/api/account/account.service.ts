@@ -528,7 +528,7 @@ export class AccountService {
       });
     }
 
-    qb.orderBy('le.created_at', query.sortBy || 'DESC')
+    qb.orderBy('le.createdAt', query.sortBy || 'DESC')
       .skip(query.skip)
       .take(query.take);
 

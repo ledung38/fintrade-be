@@ -623,7 +623,7 @@ export class OrderService implements OnModuleInit {
       qb.andWhere('ord.status = :status', { status: query.status });
     }
 
-    qb.orderBy('ord.created_at', query.sortBy || 'DESC')
+    qb.orderBy('ord.createdAt', query.sortBy || 'DESC')
       .skip(query.skip)
       .take(query.take);
 

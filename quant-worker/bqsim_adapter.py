@@ -422,6 +422,20 @@ def build_panel_global_data(
         "start_sim_di": num_bars - 1,
         "end_sim_di": num_bars - 1,
     }
+    # Bơm thêm sub-tier masks (TOP10..TOP100) từ thứ tự thanh khoản giảm dần của `tickers`
+    # để các alpha BQSim đọc đồng thời 2 tier (vd TOP30 + TOP10) chạy được không lỗi KeyError.
+    for tier_name, tier_limit in (
+        ("TOP10", 10),
+        ("TOP20", 20),
+        ("TOP30", 30),
+        ("TOP50", 50),
+        ("TOP100", 100),
+    ):
+        if tier_name not in global_data:
+            tier_mask = np.zeros((num_bars, num_tickers), dtype=bool)
+            k = min(tier_limit, num_tickers)
+            tier_mask[:, :k] = valid[:, :k]
+            global_data[tier_name] = tier_mask
     return global_data
 
 
