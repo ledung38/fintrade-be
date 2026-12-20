@@ -11,9 +11,7 @@ logger = logging.getLogger(__name__)
 
 class RabbitMqSignalPublisher:
     """
-    Publisher đẩy:
-    - Alpha Signal đơn lẻ vào queue `trading.signals` (durable + DLQ + persistent)
-    - Target Portfolio Rebalance vào queue `trading.rebalance` (durable + DLQ + persistent)
+    Publisher đẩy Target Portfolio Rebalance vào queue `trading.rebalance` (durable + DLQ + persistent).
     Khai báo topology khớp 1:1 với OrderRabbitmqService của NestJS.
     """
 
@@ -28,31 +26,7 @@ class RabbitMqSignalPublisher:
         self._connection = pika.BlockingConnection(params)
         self._channel = self._connection.channel()
 
-        # 1. Alpha Signals Topology (khớp 100% với NestJS OrderRabbitmqService)
-        self._channel.exchange_declare(
-            exchange=self.config.rabbitmq_signal_dlx,
-            exchange_type="direct",
-            durable=True,
-        )
-        self._channel.queue_declare(
-            queue=self.config.rabbitmq_signal_dlq,
-            durable=True,
-        )
-        self._channel.queue_bind(
-            queue=self.config.rabbitmq_signal_dlq,
-            exchange=self.config.rabbitmq_signal_dlx,
-            routing_key=self.config.rabbitmq_signal_dlq,
-        )
-        self._channel.queue_declare(
-            queue=self.config.rabbitmq_signal_queue,
-            durable=True,
-            arguments={
-                "x-dead-letter-exchange": self.config.rabbitmq_signal_dlx,
-                "x-dead-letter-routing-key": self.config.rabbitmq_signal_dlq,
-            },
-        )
-
-        # 2. Portfolio Rebalance Topology (khớp 100% với NestJS OrderRabbitmqService)
+        # Portfolio Rebalance Topology (khớp 100% với NestJS OrderRabbitmqService)
         self._channel.exchange_declare(
             exchange=self.config.rabbitmq_rebalance_dlx,
             exchange_type="direct",
@@ -78,8 +52,7 @@ class RabbitMqSignalPublisher:
 
         self._channel.confirm_delivery()
         logger.info(
-            "RabbitMQ publisher ready on queues=[%s, %s]",
-            self.config.rabbitmq_signal_queue,
+            "RabbitMQ publisher ready on queue=[%s]",
             self.config.rabbitmq_rebalance_queue,
         )
 
@@ -114,13 +87,6 @@ class RabbitMqSignalPublisher:
                 properties=props,
                 mandatory=True,
             )
-
-    def publish(self, signal_payload: dict) -> None:
-        self._publish_to_queue(
-            self.config.rabbitmq_signal_queue,
-            signal_payload,
-            signal_payload["signalId"],
-        )
 
     def publish_rebalance(self, rebalance_payload: dict) -> None:
         self._publish_to_queue(

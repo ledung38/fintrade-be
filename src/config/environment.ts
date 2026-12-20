@@ -32,8 +32,6 @@ export const ENV = {
     MGMT_PORT: Number(process.env.RABBITMQ_MGMT_PORT) || 15672,
     ORDER_QUEUE: 'orders.queue',
     ORDER_DLQ: 'orders.dlq',
-    SIGNAL_QUEUE: 'trading.signals',
-    SIGNAL_DLQ: 'trading.signals.dlq',
     REBALANCE_QUEUE: 'trading.rebalance',
     REBALANCE_DLQ: 'trading.rebalance.dlq',
     EVENT_EXCHANGE: 'fintrade.events',
@@ -45,7 +43,6 @@ export const ENV = {
     TOPICS: {
       MARKET_TICKS: 'market.ticks',
       MARKET_CANDLES: 'market.candles',
-      SIGNALS: 'trading.signals',
     },
   },
   CENTRIFUGO: {

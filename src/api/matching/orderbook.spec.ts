@@ -187,7 +187,10 @@ describe('OrderBook (In-Memory Limit Order Book)', () => {
       const fills = orderbook.matchRestingOrdersAgainstTick('64900.00');
 
       expect(fills).toHaveLength(1);
+      expect(fills[0].makerOrderId).toBeNull();
+      expect(fills[0].makerUserId).toBeNull();
       expect(fills[0].takerOrderId).toBe(1);
+      expect(fills[0].takerUserId).toBe(101);
       expect(fills[0].price).toBe('64900.00');
       expect(fills[0].quantity).toBe('0.50000000');
       expect(fills[0].isSimulatedLiquidity).toBe(true);
@@ -205,9 +208,13 @@ describe('OrderBook (In-Memory Limit Order Book)', () => {
       const fills = orderbook.matchRestingOrdersAgainstTick('66200.00');
 
       expect(fills).toHaveLength(1);
+      expect(fills[0].makerOrderId).toBeNull();
+      expect(fills[0].makerUserId).toBeNull();
       expect(fills[0].takerOrderId).toBe(1);
+      expect(fills[0].takerUserId).toBe(101);
       expect(fills[0].price).toBe('66200.00');
       expect(fills[0].quantity).toBe('2.00000000');
+      expect(fills[0].isSimulatedLiquidity).toBe(true);
       expect(orderbook.getTotalOrdersCount().asks).toBe(0);
     });
   });
