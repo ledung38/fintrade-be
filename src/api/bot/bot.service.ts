@@ -10,7 +10,6 @@ import { Repository } from 'typeorm';
 import { SignalPipelineStatus } from './bot.interface';
 import { BotAnalyticsService } from './bot-analytics.service';
 import { EnrichedBotPosition, PortfolioRebalancerService } from './portfolio-rebalancer.service';
-import { SignalConsumerService } from './signal-consumer.service';
 import { GridTradingWorker } from './workers/grid-trading.worker';
 
 @Injectable()
@@ -22,7 +21,6 @@ export class BotService implements OnModuleInit {
     @InjectRepository(BotConfig)
     private readonly botConfigRepo: Repository<BotConfig>,
     private readonly gridWorker: GridTradingWorker,
-    private readonly signalWorker: SignalConsumerService,
     private readonly rabbitmqService: OrderRabbitmqService,
     @Optional() private readonly portfolioRebalancer?: PortfolioRebalancerService,
     @Optional() private readonly credentialService?: ExchangeCredentialService,
@@ -40,10 +38,7 @@ export class BotService implements OnModuleInit {
       }
     });
 
-    // 3. Đăng ký consumer lắng nghe tín hiệu Alpha từ Python quant-worker trên queue trading.signals
-    await this.rabbitmqService.registerSignalConsumer((payload) => this.signalWorker.handleSignal(payload));
-
-    // 4. Đăng ký consumer lắng nghe Target Portfolio Rebalance trên queue trading.rebalance
+    // 3. Đăng ký consumer lắng nghe Target Portfolio Rebalance trên queue trading.rebalance
     if (this.portfolioRebalancer && this.rabbitmqService.registerRebalanceConsumer) {
       await this.rabbitmqService.registerRebalanceConsumer((payload) =>
         this.portfolioRebalancer!.handleRebalance(payload),
@@ -63,10 +58,10 @@ export class BotService implements OnModuleInit {
       for (const bot of activeBots) {
         if (bot.botType === BotTypeEnum.GRID_TRADING) {
           await this.gridWorker.startBot(bot);
-        } else if (bot.botType === BotTypeEnum.ALPHA_SIGNAL) {
-          await this.signalWorker.startBot(bot);
         } else if (bot.botType === BotTypeEnum.PORTFOLIO_REBALANCE) {
           await this.portfolioRebalancer?.startBot(bot);
+        } else {
+          this.logger.warn(`Skipping unsupported botType [${String(bot.botType)}] for bot #${bot.id}`);
         }
       }
 
@@ -167,10 +162,10 @@ export class BotService implements OnModuleInit {
 
     if (bot.botType === BotTypeEnum.GRID_TRADING) {
       await this.gridWorker.startBot(bot);
-    } else if (bot.botType === BotTypeEnum.ALPHA_SIGNAL) {
-      await this.signalWorker.startBot(bot);
     } else if (bot.botType === BotTypeEnum.PORTFOLIO_REBALANCE) {
       await this.portfolioRebalancer?.startBot(bot);
+    } else {
+      throw new BadRequestException(`Loại bot không được hỗ trợ: ${String(bot.botType)}`);
     }
 
     bot.isActive = true;
@@ -197,8 +192,6 @@ export class BotService implements OnModuleInit {
 
     if (bot.botType === BotTypeEnum.GRID_TRADING) {
       await this.gridWorker.stopBot(bot.id);
-    } else if (bot.botType === BotTypeEnum.ALPHA_SIGNAL) {
-      await this.signalWorker.stopBot(bot.id);
     } else if (bot.botType === BotTypeEnum.PORTFOLIO_REBALANCE) {
       await this.portfolioRebalancer?.stopBot(bot.id);
     }
@@ -268,16 +261,11 @@ export class BotService implements OnModuleInit {
   }
 
   /**
-   * Thống kê pipeline nhận tín hiệu & portfolio rebalance từ Python quant-worker
+   * Thống kê pipeline nhận portfolio rebalance từ Python quant-worker
    */
   getSignalPipelineStatus(): SignalPipelineStatus {
-    const base = this.signalWorker.getStatus();
-    if (!this.portfolioRebalancer) {
-      return base;
-    }
     return {
-      ...base,
-      rebalance: this.portfolioRebalancer.getStatus(),
+      rebalance: this.portfolioRebalancer?.getStatus(),
     };
   }
 }

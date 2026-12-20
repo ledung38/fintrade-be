@@ -21,9 +21,8 @@ from bqsim_adapter import (
 from candle_buffer import CandleBuffer
 from config import WorkerConfig
 from derivatives_client import DerivativesCache
-from signal_contract import build_rebalance_payload, build_signal_payload
+from signal_contract import build_rebalance_payload
 from signal_publisher import RabbitMqSignalPublisher
-from strategies import AlphaConfluenceStrategy, AlphaStrategy
 
 logging.basicConfig(
     level=logging.INFO,
@@ -169,12 +168,7 @@ def run() -> None:
     session = requests.Session()
     buffer = CandleBuffer(max_size=config.warmup_bars)
 
-    # 1. Single-symbol Alpha Signal strategies (Pha 7)
-    single_strategies: List[AlphaStrategy] = [
-        AlphaConfluenceStrategy(rsi_period=config.alpha_rsi_period),
-    ]
-
-    # 2. Multi-Asset Portfolio / Combo strategies (Nhánh 2 - đọc từ strategies_config.json)
+    # 1. Multi-Asset Portfolio / Combo strategies (đọc từ strategies_config.json)
     portfolio_specs = load_portfolio_strategies(config.strategies_config_path)
     portfolio_by_code: Dict[str, PortfolioStrategySpec] = {
         s.strategy_code: s for s in portfolio_specs
@@ -201,10 +195,6 @@ def run() -> None:
 
     def _refresh_universes_and_warmup() -> Tuple[Set[str], Set[str]]:
         warmup_pairs: Set[Tuple[str, str]] = set()
-        for sym in config.symbols:
-            for iv in config.intervals:
-                warmup_pairs.add((sym, iv))
-
         for spec in portfolio_specs:
             market_mode = "FUTURES" if spec.mode == "FUTURES_LONG_SHORT" else "SPOT"
             syms = fetch_universe_symbols(session, config, spec.universe, market_mode)
@@ -237,8 +227,7 @@ def run() -> None:
         return all_syms, all_ivs
 
     logger.info(
-        "Starting FinTrade Quant Worker | single=%s | portfolio=%s | derivatives=%s(active=%s) | bqsim_path=%s",
-        [s.strategy_code for s in single_strategies],
+        "Starting FinTrade Quant Worker | portfolio=%s | derivatives=%s(active=%s) | bqsim_path=%s",
         [s.strategy_code for s in portfolio_specs],
         config.derivatives_feed_mode,
         derivatives_cache is not None,
@@ -247,11 +236,11 @@ def run() -> None:
 
     watched_symbols, watched_intervals = _refresh_universes_and_warmup()
 
-    # 4. Kết nối RabbitMQ publisher (cả trading.signals & trading.rebalance)
+    # 3. Kết nối RabbitMQ publisher (trading.rebalance)
     publisher = RabbitMqSignalPublisher(config)
     publisher.connect()
 
-    # 5. Kết nối Kafka consumer đọc nến chốt từ topic market.candles
+    # 4. Kết nối Kafka consumer đọc nến chốt từ topic market.candles
     consumer = KafkaConsumer(
         config.kafka_topic_candles,
         bootstrap_servers=config.kafka_brokers,
@@ -260,9 +249,6 @@ def run() -> None:
         enable_auto_commit=True,
         value_deserializer=lambda v: json.loads(v.decode("utf-8")),
     )
-
-    legacy_symbols = set(config.symbols)
-    legacy_intervals = set(config.intervals)
 
     running = True
 
@@ -306,35 +292,7 @@ def run() -> None:
                     if not is_new:
                         continue
 
-                    # A. Nhánh Single-Symbol Alpha Signal (Pha 7)
-                    if symbol in legacy_symbols and interval in legacy_intervals:
-                        ohlcv = buffer.to_numpy(symbol, interval)
-                        if ohlcv is not None:
-                            for strategy in single_strategies:
-                                eval_start = time.perf_counter()
-                                action = strategy.evaluate(ohlcv)
-                                eval_ms = (time.perf_counter() - eval_start) * 1000.0
-
-                                if action in (1, -1):
-                                    now_ms = int(time.time() * 1000)
-                                    payload = build_signal_payload(
-                                        strategy.strategy_code,
-                                        candle,
-                                        action,
-                                        now_ms,
-                                    )
-                                    publisher.publish(payload)
-                                    total_latency = now_ms - int(candle["closeTime"])
-                                    logger.info(
-                                        "[SignalPublished] %s action=%+d price=%s eval=%.2fms e2eFromClose=%dms",
-                                        payload["signalId"],
-                                        action,
-                                        payload["refPrice"],
-                                        eval_ms,
-                                        total_latency,
-                                    )
-
-                    # B. Nhánh Portfolio / Combo Multi-Asset (Nhánh 2 - BarCloseBarrier)
+                    # Portfolio / Combo Multi-Asset (BarCloseBarrier)
                     open_time = int(candle["openTime"])
                     close_time = int(candle["closeTime"])
                     for spec in portfolio_specs:

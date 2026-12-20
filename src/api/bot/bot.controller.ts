@@ -28,7 +28,7 @@ function parseExecutionMode(raw?: string): ExecutionModeEnum {
   return ExecutionModeEnum.PAPER;
 }
 
-@IsAuthController('bots', 'Automated Trading Bots (Grid & External Alpha Signals)', true, false)
+@IsAuthController('bots', 'Automated Trading Bots (Grid & Portfolio Rebalance)', true, false)
 export class BotController {
   constructor(
     private readonly botService: BotService,
@@ -39,7 +39,7 @@ export class BotController {
   @ApiOperation({
     summary: 'Tạo cấu hình bot giao dịch tự động mới',
     description:
-      'Hỗ trợ 3 chế độ: GRID_TRADING (Lưới giá), ALPHA_SIGNAL (1 cặp coin), và PORTFOLIO_REBALANCE (Tái cân bằng danh mục đa coin từ BQSim / Python Quant Worker)',
+      'Hỗ trợ 2 chế độ: GRID_TRADING (Lưới giá) và PORTFOLIO_REBALANCE (Tái cân bằng danh mục đa coin từ BQSim / Python Quant Worker)',
   })
   @ApiHandleResponse({
     summary: 'Create trading bot',
@@ -214,7 +214,7 @@ export class BotController {
   @ApiOperation({
     summary: 'Kích hoạt chạy bot (Start)',
     description:
-      'Khởi tạo lưới lệnh chờ với Grid Bot, hoặc đăng ký lắng nghe tín hiệu trên RabbitMQ trading.signals với Alpha Signal Bot',
+      'Khởi tạo lưới lệnh chờ với Grid Bot, hoặc đăng ký lắng nghe danh mục mục tiêu trên RabbitMQ trading.rebalance với Portfolio Rebalance Bot',
   })
   @ApiHandleResponse({
     summary: 'Start bot',
