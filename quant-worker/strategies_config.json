@@ -30,6 +30,389 @@
       ]
     },
     {
+      "strategyCode": "smoke_test_5m",
+      "enabled": true,
+      "mode": "SPOT_LONG_ONLY",
+      "universe": "TOP10",
+      "interval": "5m",
+      "maxWeight": 0.5,
+      "barrierTimeoutSec": 3.0,
+      "minBarsRequired": 25,
+      "requiresDerivatives": false,
+      "components": [
+        {
+          "id": "smoke_always_on_5m",
+          "processor": "research_factory/alphas_generated/alpha_smoke_test_always_on.py",
+          "weight": 1.0,
+          "params": {
+            "delay": "1",
+            "top_k": "3",
+            "vol_bars": "20",
+            "rebalance_bars": "1",
+            "tilt": "0.04"
+          }
+        }
+      ]
+    },
+    {
+      "strategyCode": "smoke_test_30m_via_15m",
+      "enabled": true,
+      "mode": "SPOT_LONG_ONLY",
+      "universe": "TOP10",
+      "interval": "15m",
+      "maxWeight": 0.5,
+      "barrierTimeoutSec": 3.0,
+      "minBarsRequired": 25,
+      "requiresDerivatives": false,
+      "components": [
+        {
+          "id": "smoke_always_on_30m",
+          "processor": "research_factory/alphas_generated/alpha_smoke_test_always_on.py",
+          "weight": 1.0,
+          "params": {
+            "delay": "1",
+            "top_k": "3",
+            "vol_bars": "20",
+            "rebalance_bars": "2",
+            "tilt": "0.04"
+          }
+        }
+      ]
+    },
+    {
+      "strategyCode": "smoke_test_1h",
+      "enabled": true,
+      "mode": "SPOT_LONG_ONLY",
+      "universe": "TOP10",
+      "interval": "1h",
+      "maxWeight": 0.5,
+      "barrierTimeoutSec": 3.0,
+      "minBarsRequired": 25,
+      "requiresDerivatives": false,
+      "components": [
+        {
+          "id": "smoke_always_on_1h",
+          "processor": "research_factory/alphas_generated/alpha_smoke_test_always_on.py",
+          "weight": 1.0,
+          "params": {
+            "delay": "1",
+            "top_k": "3",
+            "vol_bars": "20",
+            "rebalance_bars": "1",
+            "tilt": "0.04"
+          }
+        }
+      ]
+    },
+    {
+      "strategyCode": "smoke_test_4h",
+      "enabled": true,
+      "mode": "SPOT_LONG_ONLY",
+      "universe": "TOP10",
+      "interval": "4h",
+      "maxWeight": 0.5,
+      "barrierTimeoutSec": 3.0,
+      "minBarsRequired": 25,
+      "requiresDerivatives": false,
+      "components": [
+        {
+          "id": "smoke_always_on_4h",
+          "processor": "research_factory/alphas_generated/alpha_smoke_test_always_on.py",
+          "weight": 1.0,
+          "params": {
+            "delay": "1",
+            "top_k": "3",
+            "vol_bars": "20",
+            "rebalance_bars": "1",
+            "tilt": "0.04"
+          }
+        }
+      ]
+    },
+    {
+      "strategyCode": "smoke_test_1d",
+      "enabled": true,
+      "mode": "SPOT_LONG_ONLY",
+      "universe": "TOP10",
+      "interval": "1d",
+      "maxWeight": 0.5,
+      "barrierTimeoutSec": 5.0,
+      "minBarsRequired": 25,
+      "requiresDerivatives": false,
+      "components": [
+        {
+          "id": "smoke_always_on_1d",
+          "processor": "research_factory/alphas_generated/alpha_smoke_test_always_on.py",
+          "weight": 1.0,
+          "params": {
+            "delay": "1",
+            "top_k": "3",
+            "vol_bars": "20",
+            "rebalance_bars": "1",
+            "tilt": "0.04"
+          }
+        }
+      ]
+    },
+    {
+      "strategyCode": "pool_1d_combo_invvol",
+      "enabled": true,
+      "mode": "SPOT_LONG_ONLY",
+      "universe": "TOP30",
+      "interval": "1d",
+      "maxWeight": 0.4,
+      "barrierTimeoutSec": 5.0,
+      "minBarsRequired": 200,
+      "requiresDerivatives": true,
+      "components": [
+        {
+          "id": "alpha_ai_1d_20261218_27",
+          "processor": "research_factory/pool/1d/alphas/alpha_ai_1d_20261218_27.py",
+          "weight": 0.1346,
+          "params": {
+            "delay": "1"
+          }
+        },
+        {
+          "id": "alpha_ai_1d_20261218_28",
+          "processor": "research_factory/pool/1d/alphas/alpha_ai_1d_20261218_28.py",
+          "weight": 0.1384,
+          "params": {
+            "delay": "1"
+          }
+        },
+        {
+          "id": "alpha_ai_1d_20261218_39",
+          "processor": "research_factory/pool/1d/alphas/alpha_ai_1d_20261218_39.py",
+          "weight": 0.1583,
+          "params": {
+            "delay": "1"
+          }
+        },
+        {
+          "id": "alpha_ai_1d_20261218_43",
+          "processor": "research_factory/pool/1d/alphas/alpha_ai_1d_20261218_43.py",
+          "weight": 0.2009,
+          "params": {
+            "delay": "1"
+          }
+        },
+        {
+          "id": "alpha_ai_20261212_168",
+          "processor": "research_factory/pool/1d/alphas/alpha_ai_20261212_168.py",
+          "weight": 0.1989,
+          "params": {
+            "delay": "1"
+          }
+        },
+        {
+          "id": "alpha_ai_20261212_25",
+          "processor": "research_factory/pool/1d/alphas/alpha_ai_20261212_25.py",
+          "weight": 0.1689,
+          "params": {
+            "delay": "1"
+          }
+        }
+      ]
+    },
+    {
+      "strategyCode": "alpha_ai_1d_20261218_27",
+      "enabled": true,
+      "mode": "SPOT_LONG_ONLY",
+      "universe": "TOP30",
+      "interval": "1d",
+      "maxWeight": 0.4,
+      "barrierTimeoutSec": 5.0,
+      "minBarsRequired": 110,
+      "requiresDerivatives": false,
+      "components": [
+        {
+          "id": "alpha_ai_1d_20261218_27",
+          "processor": "research_factory/pool/1d/alphas/alpha_ai_1d_20261218_27.py",
+          "weight": 1.0,
+          "params": {
+            "delay": "1"
+          }
+        }
+      ]
+    },
+    {
+      "strategyCode": "alpha_ai_1d_20261218_28",
+      "enabled": true,
+      "mode": "SPOT_LONG_ONLY",
+      "universe": "TOP10",
+      "interval": "1d",
+      "maxWeight": 0.4,
+      "barrierTimeoutSec": 5.0,
+      "minBarsRequired": 110,
+      "requiresDerivatives": false,
+      "components": [
+        {
+          "id": "alpha_ai_1d_20261218_28",
+          "processor": "research_factory/pool/1d/alphas/alpha_ai_1d_20261218_28.py",
+          "weight": 1.0,
+          "params": {
+            "delay": "1"
+          }
+        }
+      ]
+    },
+    {
+      "strategyCode": "alpha_ai_1d_20261218_39",
+      "enabled": true,
+      "mode": "SPOT_LONG_ONLY",
+      "universe": "TOP10",
+      "interval": "1d",
+      "maxWeight": 0.4,
+      "barrierTimeoutSec": 5.0,
+      "minBarsRequired": 160,
+      "requiresDerivatives": true,
+      "components": [
+        {
+          "id": "alpha_ai_1d_20261218_39",
+          "processor": "research_factory/pool/1d/alphas/alpha_ai_1d_20261218_39.py",
+          "weight": 1.0,
+          "params": {
+            "delay": "1"
+          }
+        }
+      ]
+    },
+    {
+      "strategyCode": "alpha_ai_1d_20261218_43",
+      "enabled": true,
+      "mode": "SPOT_LONG_ONLY",
+      "universe": "TOP30",
+      "interval": "1d",
+      "maxWeight": 0.4,
+      "barrierTimeoutSec": 5.0,
+      "minBarsRequired": 110,
+      "requiresDerivatives": false,
+      "components": [
+        {
+          "id": "alpha_ai_1d_20261218_43",
+          "processor": "research_factory/pool/1d/alphas/alpha_ai_1d_20261218_43.py",
+          "weight": 1.0,
+          "params": {
+            "delay": "1"
+          }
+        }
+      ]
+    },
+    {
+      "strategyCode": "alpha_ai_20261212_168",
+      "enabled": true,
+      "mode": "SPOT_LONG_ONLY",
+      "universe": "TOP30",
+      "interval": "1d",
+      "maxWeight": 0.4,
+      "barrierTimeoutSec": 5.0,
+      "minBarsRequired": 200,
+      "requiresDerivatives": false,
+      "components": [
+        {
+          "id": "alpha_ai_20261212_168",
+          "processor": "research_factory/pool/1d/alphas/alpha_ai_20261212_168.py",
+          "weight": 1.0,
+          "params": {
+            "delay": "1"
+          }
+        }
+      ]
+    },
+    {
+      "strategyCode": "alpha_ai_20261212_25",
+      "enabled": true,
+      "mode": "SPOT_LONG_ONLY",
+      "universe": "TOP30",
+      "interval": "1d",
+      "maxWeight": 0.4,
+      "barrierTimeoutSec": 5.0,
+      "minBarsRequired": 200,
+      "requiresDerivatives": false,
+      "components": [
+        {
+          "id": "alpha_ai_20261212_25",
+          "processor": "research_factory/pool/1d/alphas/alpha_ai_20261212_25.py",
+          "weight": 1.0,
+          "params": {
+            "delay": "1"
+          }
+        }
+      ]
+    },
+    {
+      "strategyCode": "pool_1h_combo_invvol",
+      "enabled": true,
+      "mode": "SPOT_LONG_ONLY",
+      "universe": "TOP20",
+      "interval": "1h",
+      "maxWeight": 0.4,
+      "barrierTimeoutSec": 3.0,
+      "minBarsRequired": 200,
+      "requiresDerivatives": true,
+      "components": [
+        {
+          "id": "alpha_ai_1h_20261219_13",
+          "processor": "research_factory/pool/1h/alphas/alpha_ai_1h_20261219_13.py",
+          "weight": 0.4775,
+          "params": {
+            "delay": "1"
+          }
+        },
+        {
+          "id": "alpha_ai_1h_20261219_19",
+          "processor": "research_factory/pool/1h/alphas/alpha_ai_1h_20261219_19.py",
+          "weight": 0.5225,
+          "params": {
+            "delay": "1"
+          }
+        }
+      ]
+    },
+    {
+      "strategyCode": "alpha_ai_1h_20261219_13",
+      "enabled": true,
+      "mode": "SPOT_LONG_ONLY",
+      "universe": "TOP20",
+      "interval": "1h",
+      "maxWeight": 0.4,
+      "barrierTimeoutSec": 3.0,
+      "minBarsRequired": 200,
+      "requiresDerivatives": true,
+      "components": [
+        {
+          "id": "alpha_ai_1h_20261219_13",
+          "processor": "research_factory/pool/1h/alphas/alpha_ai_1h_20261219_13.py",
+          "weight": 1.0,
+          "params": {
+            "delay": "1"
+          }
+        }
+      ]
+    },
+    {
+      "strategyCode": "alpha_ai_1h_20261219_19",
+      "enabled": true,
+      "mode": "SPOT_LONG_ONLY",
+      "universe": "TOP20",
+      "interval": "1h",
+      "maxWeight": 0.4,
+      "barrierTimeoutSec": 3.0,
+      "minBarsRequired": 200,
+      "requiresDerivatives": true,
+      "components": [
+        {
+          "id": "alpha_ai_1h_20261219_19",
+          "processor": "research_factory/pool/1h/alphas/alpha_ai_1h_20261219_19.py",
+          "weight": 1.0,
+          "params": {
+            "delay": "1"
+          }
+        }
+      ]
+    },
+    {
       "strategyCode": "alpha6_spot_top30_1d",
       "enabled": false,
       "mode": "SPOT_LONG_ONLY",
