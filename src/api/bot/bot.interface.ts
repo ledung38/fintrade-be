@@ -8,13 +8,6 @@ export interface GridParameters {
   quantityPerGrid: string; // Khối lượng đặt cho mỗi mức (ví dụ: '0.01000000')
 }
 
-export interface AlphaSignalParameters {
-  strategyCode: string; // Mã chiến lược Python phát ra (vd: 'ALPHA_CONFLUENCE_01')
-  candleInterval: KlineInterval; // Khung thời gian đăng ký (vd: '5m')
-  orderQuantity: string; // Khối lượng đặt mỗi lần có tín hiệu (BigNumber string)
-  maxStalenessMs?: number; // Ngưỡng loại bỏ tín hiệu cũ (tùy chọn, mặc định theo interval)
-}
-
 export interface PortfolioRebalanceParameters {
   strategyCode: string; // Mã chiến lược Single Alpha hoặc Combo (vd: 'combo_spot_v1')
   universe: string; // Rổ Universe đăng ký (vd: 'TOP30', 'TOP10', 'ALL')
@@ -48,23 +41,6 @@ export interface TargetPortfolioPayload {
   generatedAt: number;
 }
 
-/**
- * Hợp đồng tín hiệu từ Python Quant Worker đẩy vào RabbitMQ queue `trading.signals`.
- * Python chỉ quyết định hướng (1 = BUY, -1 = SELL, 0 = bỏ qua);
- * toàn bộ tính toán khối lượng, khóa tiền, rủi ro thực hiện ở NestJS bằng BigNumber.
- */
-export interface TradingSignalPayload {
-  signalId: string; // Deterministic: `${strategyCode}:${symbol}:${interval}:${candleOpenTime}`
-  strategyCode: string; // Ví dụ: 'ALPHA_CONFLUENCE_01'
-  symbol: string; // Ví dụ: 'BTCUSDT'
-  interval: KlineInterval; // '1m' | '5m' | '15m' | '1h' | '4h' | '1d'
-  candleOpenTime: number; // Epoch ms mở nến
-  candleCloseTime: number; // Epoch ms đóng nến
-  action: 1 | -1 | 0; // 1 = BUY, -1 = SELL, 0 = HOLD (ignored)
-  refPrice: string; // Giá đóng cửa tham chiếu
-  generatedAt: number; // Epoch ms thời điểm Python tính xong tín hiệu
-}
-
 export type GridLevelStatus = 'IDLE' | 'BUY_PLACED' | 'BOUGHT' | 'SELL_PLACED';
 
 export interface GridLevelState {
@@ -86,11 +62,10 @@ export interface BotRuntimeState {
   isActive: boolean;
   // Trạng thái lưới cho Grid Bot
   gridLevels?: GridLevelState[];
-  // Trạng thái cho Alpha Signal Bot & Portfolio Rebalance Bot
+  // Trạng thái cho Portfolio Rebalance Bot
   strategyCode?: string;
   universe?: string;
   candleInterval?: KlineInterval;
-  orderQuantity?: string;
   budgetUsdt?: string;
   minNotionalUsdt?: string;
   turnoverDeadbandPct?: string;
@@ -99,16 +74,6 @@ export interface BotRuntimeState {
 }
 
 export interface SignalPipelineStatus {
-  activeAlphaBots: number;
-  totalSignalsReceived: number;
-  totalOrdersTriggered: number;
-  totalSkippedStale: number;
-  totalSkippedDuplicate: number;
-  totalSkippedNoMatch: number;
-  totalOrderErrors: number;
-  lastSignalId: string | null;
-  lastSignalLatencyMs: number | null;
-  lastQueueLagMs: number | null;
   rebalance?: RebalancePipelineStatus;
 }
 

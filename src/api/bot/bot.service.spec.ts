@@ -6,7 +6,6 @@ describe('BotService (Algorithmic Trading Bot Manager)', () => {
   let service: BotService;
   let mockBotConfigRepo: any;
   let mockGridWorker: any;
-  let mockSignalWorker: any;
   let mockPortfolioRebalancer: any;
   let mockRabbitmqService: any;
 
@@ -23,24 +22,6 @@ describe('BotService (Algorithmic Trading Bot Manager)', () => {
       startBot: jest.fn().mockResolvedValue(undefined),
       stopBot: jest.fn().mockResolvedValue(undefined),
       handleTradeExecuted: jest.fn().mockResolvedValue(undefined),
-    };
-
-    mockSignalWorker = {
-      startBot: jest.fn().mockResolvedValue(undefined),
-      stopBot: jest.fn().mockResolvedValue(undefined),
-      handleSignal: jest.fn().mockResolvedValue('ACK'),
-      getStatus: jest.fn().mockReturnValue({
-        activeAlphaBots: 1,
-        totalSignalsReceived: 5,
-        totalOrdersTriggered: 2,
-        totalSkippedStale: 0,
-        totalSkippedDuplicate: 1,
-        totalSkippedNoMatch: 2,
-        totalOrderErrors: 0,
-        lastSignalId: 'ALPHA_CONFLUENCE_01:BTCUSDT:5m:1795478400000',
-        lastSignalLatencyMs: 850,
-        lastQueueLagMs: 12,
-      }),
     };
 
     mockPortfolioRebalancer = {
@@ -68,21 +49,14 @@ describe('BotService (Algorithmic Trading Bot Manager)', () => {
 
     mockRabbitmqService = {
       registerEventConsumer: jest.fn().mockResolvedValue(undefined),
-      registerSignalConsumer: jest.fn().mockResolvedValue(undefined),
       registerRebalanceConsumer: jest.fn().mockResolvedValue(undefined),
     };
 
-    service = new BotService(
-      mockBotConfigRepo,
-      mockGridWorker,
-      mockSignalWorker,
-      mockRabbitmqService,
-      mockPortfolioRebalancer,
-    );
+    service = new BotService(mockBotConfigRepo, mockGridWorker, mockRabbitmqService, mockPortfolioRebalancer);
   });
 
   describe('onModuleInit', () => {
-    it('should register both trade event consumer and alpha signal consumer', async () => {
+    it('should register trade event consumer and portfolio rebalance consumer', async () => {
       await service.onModuleInit();
 
       expect(mockRabbitmqService.registerEventConsumer).toHaveBeenCalledWith(
@@ -90,7 +64,6 @@ describe('BotService (Algorithmic Trading Bot Manager)', () => {
         'trade.*',
         expect.any(Function),
       );
-      expect(mockRabbitmqService.registerSignalConsumer).toHaveBeenCalledWith(expect.any(Function));
       expect(mockRabbitmqService.registerRebalanceConsumer).toHaveBeenCalledWith(expect.any(Function));
     });
   });
@@ -119,15 +92,15 @@ describe('BotService (Algorithmic Trading Bot Manager)', () => {
       expect(mockBotConfigRepo.save).toHaveBeenCalled();
     });
 
-    it('should automatically start Alpha Signal bot if autoStart is true', async () => {
+    it('should automatically start Portfolio Rebalance bot if autoStart is true', async () => {
       const dto = {
-        name: 'BTC Alpha Confluence 5m',
-        botType: BotTypeEnum.ALPHA_SIGNAL,
-        symbol: 'BTCUSDT',
+        name: 'Smoke Test 5m',
+        botType: BotTypeEnum.PORTFOLIO_REBALANCE,
         parameters: {
-          strategyCode: 'ALPHA_CONFLUENCE_01',
+          strategyCode: 'smoke_test_5m',
+          universe: 'TOP10',
           candleInterval: '5m',
-          orderQuantity: '0.02000000',
+          budgetUsdt: '1000.00000000',
         },
         autoStart: true,
       };
@@ -135,13 +108,14 @@ describe('BotService (Algorithmic Trading Bot Manager)', () => {
       mockBotConfigRepo.findOne.mockResolvedValue({
         id: 1,
         userId: 10,
+        symbol: 'TOP10',
         ...dto,
         isActive: false,
       });
 
       const bot = await service.createBot(10, dto);
 
-      expect(mockSignalWorker.startBot).toHaveBeenCalled();
+      expect(mockPortfolioRebalancer.startBot).toHaveBeenCalled();
       expect(bot.isActive).toBe(true);
     });
   });
@@ -176,13 +150,13 @@ describe('BotService (Algorithmic Trading Bot Manager)', () => {
       expect(mockBotConfigRepo.save).toHaveBeenCalledWith(expect.objectContaining({ isActive: true }));
     });
 
-    it('should stop an active Alpha Signal bot and dispatch stop to SignalConsumerService', async () => {
+    it('should stop an active Portfolio Rebalance bot and dispatch stop to PortfolioRebalancerService', async () => {
       const activeBot: BotConfig = {
         id: 6,
         userId: 10,
-        name: 'Alpha Bot #6',
-        botType: BotTypeEnum.ALPHA_SIGNAL,
-        symbol: 'BTCUSDT',
+        name: 'Portfolio Bot #6',
+        botType: BotTypeEnum.PORTFOLIO_REBALANCE,
+        symbol: 'TOP30',
         parameters: {},
         isActive: true,
       } as unknown as BotConfig;
@@ -192,15 +166,15 @@ describe('BotService (Algorithmic Trading Bot Manager)', () => {
       const stopped = await service.stopBot(10, 6);
 
       expect(stopped.isActive).toBe(false);
-      expect(mockSignalWorker.stopBot).toHaveBeenCalledWith(6);
+      expect(mockPortfolioRebalancer.stopBot).toHaveBeenCalledWith(6);
     });
   });
 
   describe('restoreActiveBots', () => {
-    it('should restore and activate all Grid and Alpha Signal bots where isActive=true', async () => {
+    it('should restore and activate all Grid and Portfolio Rebalance bots where isActive=true', async () => {
       const activeBots = [
         { id: 1, botType: BotTypeEnum.GRID_TRADING, isActive: true },
-        { id: 2, botType: BotTypeEnum.ALPHA_SIGNAL, isActive: true },
+        { id: 2, botType: BotTypeEnum.PORTFOLIO_REBALANCE, isActive: true },
       ] as BotConfig[];
 
       mockBotConfigRepo.find.mockResolvedValue(activeBots);
@@ -208,7 +182,7 @@ describe('BotService (Algorithmic Trading Bot Manager)', () => {
       await service.restoreActiveBots();
 
       expect(mockGridWorker.startBot).toHaveBeenCalledWith(activeBots[0]);
-      expect(mockSignalWorker.startBot).toHaveBeenCalledWith(activeBots[1]);
+      expect(mockPortfolioRebalancer.startBot).toHaveBeenCalledWith(activeBots[1]);
     });
 
     it('should create, start, stop, and fetch positions for PORTFOLIO_REBALANCE bots', async () => {

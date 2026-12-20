@@ -13,15 +13,14 @@ export class CreateBotDto {
   @IsSwaggerEnum({
     enum: BotTypeEnum,
     default: BotTypeEnum.PORTFOLIO_REBALANCE,
-    description: 'Loại chiến lược (GRID_TRADING, ALPHA_SIGNAL hoặc PORTFOLIO_REBALANCE đa coin)',
+    description: 'Loại chiến lược (GRID_TRADING hoặc PORTFOLIO_REBALANCE đa coin)',
   })
   botType: BotTypeEnum;
 
   @IsSwaggerString(
     {
       default: 'PORTFOLIO',
-      description:
-        'Cặp coin giao dịch (VD: BTCUSDT với Grid/Alpha đơn; để PORTFOLIO hoặc tên Universe với PORTFOLIO_REBALANCE)',
+      description: 'Cặp coin giao dịch (VD: BTCUSDT với Grid; để PORTFOLIO hoặc tên Universe với PORTFOLIO_REBALANCE)',
     },
     false,
   )

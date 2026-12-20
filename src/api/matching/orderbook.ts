@@ -329,9 +329,9 @@ export class OrderBook {
         const quoteAmountBN = new BigNumber(bid.unfilledQuantity).multipliedBy(tickPriceBN);
 
         fills.push({
-          makerOrderId: bid.orderId,
-          makerUserId: bid.userId,
-          takerOrderId: bid.orderId, // Lệnh tự kích hoạt theo thị trường
+          makerOrderId: null,
+          makerUserId: null,
+          takerOrderId: bid.orderId, // Lệnh tự kích hoạt theo thị trường (Simulated Liquidity)
           takerUserId: bid.userId,
           botId: bid.botId ?? null,
           symbol: this.symbol,
@@ -362,8 +362,8 @@ export class OrderBook {
         const quoteAmountBN = new BigNumber(ask.unfilledQuantity).multipliedBy(tickPriceBN);
 
         fills.push({
-          makerOrderId: ask.orderId,
-          makerUserId: ask.userId,
+          makerOrderId: null,
+          makerUserId: null,
           takerOrderId: ask.orderId,
           takerUserId: ask.userId,
           botId: ask.botId ?? null,

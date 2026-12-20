@@ -46,7 +46,6 @@ export enum OrderStatusEnum {
 
 export enum BotTypeEnum {
   GRID_TRADING = 'GRID_TRADING',
-  ALPHA_SIGNAL = 'ALPHA_SIGNAL',
   PORTFOLIO_REBALANCE = 'PORTFOLIO_REBALANCE',
 }
 

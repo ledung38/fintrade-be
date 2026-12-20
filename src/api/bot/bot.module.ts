@@ -14,7 +14,6 @@ import { BotAnalyticsService } from './bot-analytics.service';
 import { BotController } from './bot.controller';
 import { BotService } from './bot.service';
 import { PortfolioRebalancerService } from './portfolio-rebalancer.service';
-import { SignalConsumerService } from './signal-consumer.service';
 import { GridTradingWorker } from './workers/grid-trading.worker';
 
 @Module({
@@ -33,7 +32,7 @@ import { GridTradingWorker } from './workers/grid-trading.worker';
     ExecutionModule,
   ],
   controllers: [BotController],
-  providers: [BotService, BotAnalyticsService, GridTradingWorker, SignalConsumerService, PortfolioRebalancerService],
-  exports: [BotService, BotAnalyticsService, GridTradingWorker, SignalConsumerService, PortfolioRebalancerService],
+  providers: [BotService, BotAnalyticsService, GridTradingWorker, PortfolioRebalancerService],
+  exports: [BotService, BotAnalyticsService, GridTradingWorker, PortfolioRebalancerService],
 })
 export class BotModule {}
