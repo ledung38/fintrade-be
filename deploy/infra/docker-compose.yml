@@ -1,8 +1,8 @@
 x-logging: &default-logging
   driver: json-file
   options:
-    max-size: "10m"
-    max-file: "3"
+    max-size: '10m'
+    max-file: '3'
 
 networks:
   fintrade-net:
@@ -29,13 +29,13 @@ services:
     networks:
       - fintrade-net
     ports:
-      - "127.0.0.1:8080:8080"
+      - '127.0.0.1:8080:8080'
     volumes:
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - fintrade-caddy-data:/data
       - fintrade-caddy-config:/config
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/caddy-health"]
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:8080/caddy-health']
       interval: 30s
       timeout: 5s
       retries: 3
@@ -46,34 +46,37 @@ services:
     image: postgres:15.8-alpine
     restart: unless-stopped
     logging: *default-logging
-    mem_limit: 1024m
+    mem_limit: 1536m
+    shm_size: 256m
     cpus: 1.0
     networks:
       - fintrade-net
     # Bind strictly to loopback for optional SSH tunnel debugging (never 0.0.0.0!)
     ports:
-      - "127.0.0.1:5432:5432"
+      - '127.0.0.1:5432:5432'
     environment:
       POSTGRES_USER: ${DB_USERNAME:-postgres}
       POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
       POSTGRES_DB: ${DB_NAME:-fintrade_db}
       TZ: UTC
     command:
-      - "postgres"
-      - "-c"
-      - "shared_buffers=256MB"
-      - "-c"
-      - "effective_cache_size=768MB"
-      - "-c"
-      - "work_mem=8MB"
-      - "-c"
-      - "max_connections=100"
-      - "-c"
-      - "log_min_duration_statement=1000"
+      - 'postgres'
+      - '-c'
+      - 'shared_buffers=384MB'
+      - '-c'
+      - 'effective_cache_size=1152MB'
+      - '-c'
+      - 'work_mem=12MB'
+      - '-c'
+      - 'maintenance_work_mem=128MB'
+      - '-c'
+      - 'max_connections=100'
+      - '-c'
+      - 'log_min_duration_statement=1000'
     volumes:
       - fintrade-pg-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-postgres} -d ${DB_NAME:-fintrade_db}"]
+      test: ['CMD-SHELL', 'pg_isready -U ${DB_USERNAME:-postgres} -d ${DB_NAME:-fintrade_db}']
       interval: 15s
       timeout: 5s
       retries: 5
@@ -90,17 +93,17 @@ services:
     networks:
       - fintrade-net
     command:
-      - "redis-server"
-      - "--appendonly"
-      - "yes"
-      - "--maxmemory"
-      - "192mb"
-      - "--maxmemory-policy"
-      - "allkeys-lru"
+      - 'redis-server'
+      - '--appendonly'
+      - 'yes'
+      - '--maxmemory'
+      - '192mb'
+      - '--maxmemory-policy'
+      - 'allkeys-lru'
     volumes:
       - fintrade-redis-data:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ['CMD', 'redis-cli', 'ping']
       interval: 15s
       timeout: 5s
       retries: 5
@@ -111,20 +114,20 @@ services:
     image: rabbitmq:3.13-management-alpine
     restart: unless-stopped
     logging: *default-logging
-    mem_limit: 512m
+    mem_limit: 768m
     cpus: 0.5
     networks:
       - fintrade-net
     # Management UI accessible only via SSH tunnel: ssh -L 15672:127.0.0.1:15672 dung@homeserver
     ports:
-      - "127.0.0.1:15672:15672"
+      - '127.0.0.1:15672:15672'
     environment:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-fintrade}
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASS:?RABBITMQ_PASS is required}
     volumes:
       - fintrade-rabbitmq-data:/var/lib/rabbitmq
     healthcheck:
-      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      test: ['CMD', 'rabbitmq-diagnostics', '-q', 'ping']
       interval: 20s
       timeout: 10s
       retries: 5
@@ -136,7 +139,7 @@ services:
     image: apache/kafka:3.7.0
     restart: unless-stopped
     logging: *default-logging
-    mem_limit: 768m
+    mem_limit: 2048m
     cpus: 1.0
     networks:
       - fintrade-net
@@ -158,11 +161,13 @@ services:
       KAFKA_LOG_RETENTION_HOURS: 24
       KAFKA_LOG_RETENTION_BYTES: 536870912
       KAFKA_LOG_SEGMENT_BYTES: 67108864
-      KAFKA_JVM_PERFORMANCE_OPTS: "-Xms256m -Xmx512m"
+      # Keep Heap <= 50% of mem_limit so the remaining ~1GB serves OS Page Cache + JVM off-heap/healthcheck
+      KAFKA_HEAP_OPTS: '-Xms512m -Xmx1024m'
     volumes:
       - fintrade-kafka-data:/var/lib/kafka/data
     healthcheck:
-      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:29092 >/dev/null 2>&1"]
+      test:
+        ['CMD-SHELL', '/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:29092 >/dev/null 2>&1']
       interval: 25s
       timeout: 10s
       retries: 5
@@ -174,7 +179,7 @@ services:
     image: centrifugo/centrifugo:v5
     restart: unless-stopped
     logging: *default-logging
-    mem_limit: 128m
+    mem_limit: 256m
     cpus: 0.5
     networks:
       - fintrade-net
@@ -182,6 +187,7 @@ services:
       - ./centrifugo/config.json:/centrifugo/config.json:ro
     command: centrifugo -c /centrifugo/config.json
     environment:
+      GOMEMLIMIT: 200MiB
       CENTRIFUGO_API_KEY: ${CENTRIFUGO_API_KEY:?CENTRIFUGO_API_KEY is required}
       CENTRIFUGO_TOKEN_HMAC_SECRET_KEY: ${CENTRIFUGO_TOKEN_SECRET:?CENTRIFUGO_TOKEN_SECRET is required}
       CENTRIFUGO_ADMIN_PASSWORD: ${CENTRIFUGO_ADMIN_PASSWORD:?CENTRIFUGO_ADMIN_PASSWORD is required}
@@ -189,7 +195,7 @@ services:
       # Restrict WebSocket origins to your Tailscale HTTPS domain (e.g. https://homeserver.<tailnet>.ts.net)
       CENTRIFUGO_ALLOWED_ORIGINS: ${TAILSCALE_ORIGIN:?TAILSCALE_ORIGIN is required}
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8000/health"]
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:8000/health']
       interval: 20s
       timeout: 5s
       retries: 3
