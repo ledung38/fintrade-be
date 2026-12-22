@@ -310,6 +310,17 @@ def build_panel_global_data(
                 qv_val = c_val * v_val if math.isfinite(c_val) and math.isfinite(v_val) else float("nan")
             tbv_val = float(arr.taker_buy_volumes[idx]) if arr.taker_buy_volumes is not None else float("nan")
             tbq_val = float(arr.taker_buy_quote_volumes[idx]) if arr.taker_buy_quote_volumes is not None else float("nan")
+            # Bảo vệ trước dữ liệu DB cũ (pre-migration) có default 0.0 cho cả 2 cột taker_buy dù volume > 0 -> tránh OFI giả = -1.0
+            if (
+                math.isfinite(v_val)
+                and v_val > EPS
+                and math.isfinite(tbv_val)
+                and tbv_val == 0.0
+                and math.isfinite(tbq_val)
+                and tbq_val == 0.0
+            ):
+                tbv_val = float("nan")
+                tbq_val = float("nan")
             sym_rows[ot] = {
                 "o": float(arr.opens[idx]),
                 "h": float(arr.highs[idx]),

@@ -116,6 +116,9 @@ services:
       BQSIM_PATH: /opt/bqsim
       STRATEGIES_CONFIG_PATH: /app/strategies_config.json
       BARRIER_TIMEOUT_SEC: 3.0
+      ENABLE_DERIVATIVES_FEED: ${ENABLE_DERIVATIVES_FEED:-auto}
+      DERIVATIVES_MAX_WORKERS: ${DERIVATIVES_MAX_WORKERS:-8}
+      BINANCE_FAPI_URL: ${BINANCE_FAPI_URL:-https://fapi.binance.com}
     volumes:
       - ${BQSIM_HOST_PATH:-./BQSim}:/opt/bqsim:ro
     depends_on:
