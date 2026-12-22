@@ -39,9 +39,36 @@ export interface EquityMetricsDto {
   latestEquityUsdt: string;
   latestTotalPnl: string;
   latestRoiPct: string;
+  twrRoiPct?: string;
   peakEquityUsdt: string;
   maxDrawdownPct: string;
   snapshotCount: number;
+}
+
+/**
+ * Time-Weighted Return (TWR%) loại bỏ hoàn toàn sai lệch khi User nạp/rút tiền (Faucet/Deposit/Withdraw) giữa kỳ.
+ * Formula: TWR = prod(1 + (E_t - E_{t-1} - CF_t) / E_{t-1}) - 1
+ */
+export function computeTimeWeightedReturnPct(
+  series: Array<{ equityUsdt: string; netDepositsUsdt: string }>,
+): string {
+  if (series.length < 2) {
+    return '0.000000';
+  }
+  let twrFactor = new BigNumber(1);
+  for (let i = 1; i < series.length; i++) {
+    const prevEq = new BigNumber(series[i - 1].equityUsdt || '0');
+    const curEq = new BigNumber(series[i].equityUsdt || '0');
+    const prevDep = new BigNumber(series[i - 1].netDepositsUsdt || '0');
+    const curDep = new BigNumber(series[i].netDepositsUsdt || '0');
+    if (prevEq.isLessThanOrEqualTo(0)) continue;
+
+    const cashflow = curDep.minus(prevDep);
+    const subReturn = curEq.minus(prevEq).minus(cashflow).dividedBy(prevEq);
+    const clampedFactor = BigNumber.max(new BigNumber('0.00000001'), new BigNumber(1).plus(subReturn));
+    twrFactor = twrFactor.multipliedBy(clampedFactor);
+  }
+  return twrFactor.minus(1).multipliedBy(100).toFixed(6);
 }
 
 export interface BotPositionAuditItem {
@@ -723,6 +750,10 @@ export class BotAnalyticsService {
     }));
 
     let initialCapitalUsdt = rows[0]?.netDepositsUsdt || '0.00000000';
+    const twrSeries = rows.map((r) => ({
+      equityUsdt: r.totalEquityUsdt,
+      netDepositsUsdt: r.netDepositsUsdt,
+    }));
 
     if (executionMode === ExecutionModeEnum.PAPER) {
       const live = await this.computeLivePaperPortfolioPoint(userId);
@@ -739,10 +770,17 @@ export class BotAnalyticsService {
           roiPct: live.roiPct,
           triggerSource: 'LIVE',
         });
+        twrSeries.push({
+          equityUsdt: live.totalEquityUsdt,
+          netDepositsUsdt: live.netDepositsUsdt,
+        });
       }
     }
 
-    const metrics = computeEquityMetrics(initialCapitalUsdt, points);
+    const metrics: EquityMetricsDto = {
+      ...computeEquityMetrics(initialCapitalUsdt, points),
+      twrRoiPct: computeTimeWeightedReturnPct(twrSeries),
+    };
     const benchStart = points[0]?.timestamp ?? startMs;
     const benchmark = includeBenchmark ? await this.fetchBtcBenchmark(range, benchStart) : [];
 

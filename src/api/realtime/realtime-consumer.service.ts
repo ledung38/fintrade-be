@@ -3,6 +3,7 @@ import { CandleAggregatorService } from 'src/api/market/candle-aggregator.servic
 import { MatchingService } from 'src/api/matching/matching.service';
 import { OrderRabbitmqService } from 'src/api/order/order-rabbitmq.service';
 import {
+  BotAgentUpdatedDomainEvent,
   BotEquitySnapshotDomainEvent,
   BotExecutionDomainEvent,
   BotPositionUpdatedDomainEvent,
@@ -146,7 +147,8 @@ export class RealtimeConsumerService implements OnModuleInit {
         | BotStatusDomainEvent
         | BotPositionUpdatedDomainEvent
         | BotEquitySnapshotDomainEvent
-        | BotExecutionDomainEvent;
+        | BotExecutionDomainEvent
+        | BotAgentUpdatedDomainEvent;
 
       if (!botEvent?.userId) return;
       const personalChannel = CENTRIFUGO_CHANNELS.personal(botEvent.userId);
@@ -172,6 +174,12 @@ export class RealtimeConsumerService implements OnModuleInit {
       } else if (routingKey === 'bot.execution') {
         await this.realtimeService.publish(personalChannel, {
           type: 'BOT_EXECUTION',
+          event: routingKey,
+          data: botEvent,
+        });
+      } else if (routingKey === 'bot.agent.updated') {
+        await this.realtimeService.publish(personalChannel, {
+          type: 'BOT_AGENT_UPDATE',
           event: routingKey,
           data: botEvent,
         });

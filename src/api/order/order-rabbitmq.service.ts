@@ -16,14 +16,18 @@ export class OrderRabbitmqService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(OrderRabbitmqService.name);
   private readonly dlxName = 'orders.dlx';
   private readonly rebalanceDlxName = 'rebalance.dlx';
+  private readonly simulationDlxName = 'simulation.dlx';
+  private readonly simulationResultDlxName = 'simulation.result.dlx';
   private readonly consumerPrefetch = 10;
 
   private connection: Connection | null = null;
   private confirmChannel: ConfirmChannel | null = null;
   private consumerChannel: Channel | null = null;
   private rebalanceConsumerChannel: Channel | null = null;
+  private simulationResultConsumerChannel: Channel | null = null;
   private orderHandler: OrderQueueHandler | null = null;
   private rebalanceHandler: SignalQueueHandler | null = null;
+  private simulationResultHandler: SignalQueueHandler | null = null;
   private eventConsumers: EventConsumerRegistration[] = [];
 
   private isConnected = false;
@@ -68,6 +72,16 @@ export class OrderRabbitmqService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
+   * Đăng ký consumer nhận kết quả Simulation Gate từ Python quant-worker trên queue bot.simulation.result
+   */
+  async registerSimulationResultConsumer(handler: SignalQueueHandler): Promise<void> {
+    this.simulationResultHandler = handler;
+    if (this.isConnected && this.connection) {
+      await this.startSimulationResultConsuming();
+    }
+  }
+
+  /**
    * Kết nối RabbitMQ, khai báo Topology (Durable Queue + DLX/DLQ + Topic Exchange)
    */
   async connectBroker(): Promise<boolean> {
@@ -86,6 +100,7 @@ export class OrderRabbitmqService implements OnModuleInit, OnModuleDestroy {
         this.confirmChannel = null;
         this.consumerChannel = null;
         this.rebalanceConsumerChannel = null;
+        this.simulationResultConsumerChannel = null;
         if (!this.isDestroyed) {
           this.logger.warn('RabbitMQ connection closed. Scheduling reconnect...');
           this.scheduleReconnect();
@@ -116,6 +131,11 @@ export class OrderRabbitmqService implements OnModuleInit, OnModuleDestroy {
       // 4b. Nếu rebalance consumer đã đăng ký, kích hoạt consumer trading.rebalance
       if (this.rebalanceHandler) {
         await this.startRebalanceConsuming();
+      }
+
+      // 4c. Nếu simulation result consumer đã đăng ký, kích hoạt consumer bot.simulation.result
+      if (this.simulationResultHandler) {
+        await this.startSimulationResultConsuming();
       }
 
       // 5. Khởi động lại các event consumer đã đăng ký (Idempotent)
@@ -168,6 +188,68 @@ export class OrderRabbitmqService implements OnModuleInit, OnModuleDestroy {
         'x-dead-letter-routing-key': ENV.RABBITMQ.REBALANCE_DLQ,
       },
     });
+
+    // Bot Agent Simulation Gate Queue & Result Queue (+ DLQs)
+    await channel.assertExchange(this.simulationDlxName, 'direct', { durable: true });
+    await channel.assertQueue(ENV.RABBITMQ.SIMULATION_DLQ, { durable: true });
+    await channel.bindQueue(ENV.RABBITMQ.SIMULATION_DLQ, this.simulationDlxName, ENV.RABBITMQ.SIMULATION_DLQ);
+    await channel.assertQueue(ENV.RABBITMQ.SIMULATION_QUEUE, {
+      durable: true,
+      arguments: {
+        'x-dead-letter-exchange': this.simulationDlxName,
+        'x-dead-letter-routing-key': ENV.RABBITMQ.SIMULATION_DLQ,
+      },
+    });
+
+    await channel.assertExchange(this.simulationResultDlxName, 'direct', { durable: true });
+    await channel.assertQueue(ENV.RABBITMQ.SIMULATION_RESULT_DLQ, { durable: true });
+    await channel.bindQueue(
+      ENV.RABBITMQ.SIMULATION_RESULT_DLQ,
+      this.simulationResultDlxName,
+      ENV.RABBITMQ.SIMULATION_RESULT_DLQ,
+    );
+    await channel.assertQueue(ENV.RABBITMQ.SIMULATION_RESULT_QUEUE, {
+      durable: true,
+      arguments: {
+        'x-dead-letter-exchange': this.simulationResultDlxName,
+        'x-dead-letter-routing-key': ENV.RABBITMQ.SIMULATION_RESULT_DLQ,
+      },
+    });
+  }
+
+  private async startSimulationResultConsuming(): Promise<void> {
+    if (!this.connection || !this.simulationResultHandler) return;
+
+    const channel = await this.connection.createChannel();
+    this.simulationResultConsumerChannel = channel;
+    await channel.prefetch(1);
+
+    const handler = this.simulationResultHandler;
+    await channel.consume(
+      ENV.RABBITMQ.SIMULATION_RESULT_QUEUE,
+      async (msg: ConsumeMessage | null) => {
+        if (!msg) return;
+        try {
+          const payload = JSON.parse(msg.content.toString());
+          const result = await handler(payload);
+          if (result === 'ACK') {
+            channel.ack(msg);
+          } else {
+            channel.nack(msg, false, false);
+          }
+        } catch (err) {
+          this.logger.error(
+            `Unhandled error processing simulation result, routing to DLQ: ${(err as Error).message}`,
+          );
+          channel.nack(msg, false, false);
+        }
+      },
+      { noAck: false },
+    );
+
+    this.logger.log(
+      `Simulation result consumer active on [${ENV.RABBITMQ.SIMULATION_RESULT_QUEUE}] (dlq=${ENV.RABBITMQ.SIMULATION_RESULT_DLQ}, prefetch=1)`,
+    );
   }
 
   /**
@@ -272,6 +354,27 @@ export class OrderRabbitmqService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
+   * Đẩy job chạy Simulation Gate cho BotAgent vào queue `bot.simulation` (Publisher Confirms + Persistent)
+   */
+  async publishSimulationJob(payload: Record<string, any>): Promise<boolean> {
+    if (!this.isConnected || !this.confirmChannel) {
+      return false;
+    }
+
+    const buffer = Buffer.from(JSON.stringify(payload));
+    const msgId = `simjob-${payload.botAgentId ?? 0}-v${payload.version ?? 1}-${Date.now()}`;
+    this.confirmChannel.sendToQueue(ENV.RABBITMQ.SIMULATION_QUEUE, buffer, {
+      persistent: true,
+      contentType: 'application/json',
+      messageId: msgId,
+      timestamp: Date.now(),
+    });
+
+    await this.confirmChannel.waitForConfirms();
+    return true;
+  }
+
+  /**
    * Phát sự kiện miền (order.pending, order.rejected, order.cancelled, trade.executed) lên Topic Exchange
    */
   async publishEvent(event: AnyDomainEvent): Promise<void> {
@@ -367,6 +470,10 @@ export class OrderRabbitmqService implements OnModuleInit, OnModuleDestroy {
 
   private async closeConnections() {
     try {
+      if (this.simulationResultConsumerChannel) {
+        await this.simulationResultConsumerChannel.close();
+        this.simulationResultConsumerChannel = null;
+      }
       if (this.rebalanceConsumerChannel) {
         await this.rebalanceConsumerChannel.close();
         this.rebalanceConsumerChannel = null;

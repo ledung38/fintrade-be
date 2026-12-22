@@ -136,4 +136,79 @@ describe('KlineBackfillService (Warm-up & Gap Patch)', () => {
     });
     expect(res.map((c) => c.openTime)).toEqual([1699999400000, 1699999700000]);
   });
+
+  it('should auto-backfill missing altcoin klines on getClosedKlinesForQuant and serve fast path when complete', async () => {
+    const completeCandles: Candlestick[] = [
+      {
+        ...sampleCandle(1700000000000),
+        symbol: 'TRXUSDT',
+        interval: '1d',
+        quoteVolume: '500000.00000000',
+        takerBuyVolume: '5.50000000',
+        takerBuyQuoteVolume: '275000.00000000',
+      },
+      {
+        ...sampleCandle(1700086400000),
+        symbol: 'TRXUSDT',
+        interval: '1d',
+        quoteVolume: '600000.00000000',
+        takerBuyVolume: '6.00000000',
+        takerBuyQuoteVolume: '330000.00000000',
+      },
+    ];
+
+    mockStore.getClosedCandles.mockResolvedValueOnce([]).mockResolvedValueOnce(completeCandles);
+    mockRest.fetchKlines.mockResolvedValue(completeCandles);
+
+    const res = await service.getClosedKlinesForQuant('trxusdt', '1d', 2);
+
+    expect(mockRest.fetchKlines).toHaveBeenCalledWith({
+      symbol: 'TRXUSDT',
+      interval: '1d',
+      limit: 2,
+      closedOnly: true,
+    });
+    expect(mockStore.saveClosedCandlesBatch).toHaveBeenCalledWith(completeCandles);
+    expect(res).toEqual(completeCandles);
+
+    // Second call with complete Order Flow -> O(1) fast path without REST call
+    mockRest.fetchKlines.mockClear();
+    mockStore.getClosedCandles.mockResolvedValueOnce(completeCandles);
+    const fastRes = await service.getClosedKlinesForQuant('TRXUSDT', '1d', 2);
+    expect(fastRes).toEqual(completeCandles);
+    expect(mockRest.fetchKlines).not.toHaveBeenCalled();
+  });
+
+  it('should refresh legacy pre-migration candles with zero quoteVolume and takerBuyQuoteVolume in getClosedKlinesForQuant', async () => {
+    const legacyCandles: Candlestick[] = [
+      {
+        ...sampleCandle(1700000000000),
+        quoteVolume: '0.00000000',
+        takerBuyVolume: '0.00000000',
+        takerBuyQuoteVolume: '0.00000000',
+      },
+    ];
+    const refreshed: Candlestick[] = [
+      {
+        ...sampleCandle(1700000000000),
+        quoteVolume: '650500.00000000',
+        takerBuyVolume: '6.00000000',
+        takerBuyQuoteVolume: '390300.00000000',
+      },
+    ];
+
+    mockStore.getClosedCandles.mockResolvedValueOnce(legacyCandles).mockResolvedValueOnce(refreshed);
+    mockRest.fetchKlines.mockResolvedValue(refreshed);
+
+    const res = await service.getClosedKlinesForQuant('BTCUSDT', '5m', 1);
+
+    expect(mockRest.fetchKlines).toHaveBeenCalledWith({
+      symbol: 'BTCUSDT',
+      interval: '5m',
+      limit: 1,
+      closedOnly: true,
+    });
+    expect(mockStore.saveClosedCandlesBatch).toHaveBeenCalledWith(refreshed);
+    expect(res).toEqual(refreshed);
+  });
 });

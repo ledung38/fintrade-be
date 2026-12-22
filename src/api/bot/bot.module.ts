@@ -4,13 +4,18 @@ import { ExecutionModule } from 'src/api/execution/execution.module';
 import { MarketModule } from 'src/api/market/market.module';
 import { OrderModule } from 'src/api/order/order.module';
 import { Account } from 'src/entities/account.entity';
+import { BotAgentEquitySnapshot } from 'src/entities/bot-agent-equity-snapshot.entity';
+import { BotAgent } from 'src/entities/bot-agent.entity';
 import { BotConfig } from 'src/entities/bot-config.entity';
 import { BotEquitySnapshot } from 'src/entities/bot-equity-snapshot.entity';
 import { BotPosition } from 'src/entities/bot-position.entity';
 import { LedgerEntry } from 'src/entities/ledger-entry.entity';
 import { PortfolioEquitySnapshot } from 'src/entities/portfolio-equity-snapshot.entity';
 import { Trade } from 'src/entities/trade.entity';
+import { BotAgentController, BotAgentInternalController } from './bot-agent.controller';
+import { BotAgentService } from './bot-agent.service';
 import { BotAnalyticsService } from './bot-analytics.service';
+import { BotModelPortfolioService } from './bot-model-portfolio.service';
 import { BotController } from './bot.controller';
 import { BotService } from './bot.service';
 import { PortfolioRebalancerService } from './portfolio-rebalancer.service';
@@ -20,6 +25,8 @@ import { GridTradingWorker } from './workers/grid-trading.worker';
   imports: [
     TypeOrmModule.forFeature([
       BotConfig,
+      BotAgent,
+      BotAgentEquitySnapshot,
       BotPosition,
       BotEquitySnapshot,
       PortfolioEquitySnapshot,
@@ -31,8 +38,22 @@ import { GridTradingWorker } from './workers/grid-trading.worker';
     MarketModule,
     ExecutionModule,
   ],
-  controllers: [BotController],
-  providers: [BotService, BotAnalyticsService, GridTradingWorker, PortfolioRebalancerService],
-  exports: [BotService, BotAnalyticsService, GridTradingWorker, PortfolioRebalancerService],
+  controllers: [BotController, BotAgentInternalController, BotAgentController],
+  providers: [
+    BotService,
+    BotAgentService,
+    BotModelPortfolioService,
+    BotAnalyticsService,
+    GridTradingWorker,
+    PortfolioRebalancerService,
+  ],
+  exports: [
+    BotService,
+    BotAgentService,
+    BotModelPortfolioService,
+    BotAnalyticsService,
+    GridTradingWorker,
+    PortfolioRebalancerService,
+  ],
 })
 export class BotModule {}
