@@ -132,11 +132,7 @@ export class BotAgentController {
       'Tạo và kích hoạt một phiên BotSubscription (bot_config) riêng gắn với ví & chế độ thực thi (PAPER/TESTNET/LIVE) của người copy.',
   })
   @ApiHandleResponse({ summary: 'Copy trade a bot agent', type: Object, httpStatus: HttpStatus.CREATED })
-  async copyBotAgent(
-    @Param('id', ParseIntPipe) id: number,
-    @Body() dto: CopyBotAgentDto,
-    @Req() req: RequestAuth,
-  ) {
+  async copyBotAgent(@Param('id', ParseIntPipe) id: number, @Body() dto: CopyBotAgentDto, @Req() req: RequestAuth) {
     return this.botAgentService.copyBotAgent(req.user.userId, id, dto);
   }
 }

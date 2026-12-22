@@ -371,10 +371,15 @@ export class BinanceIngestionService implements OnModuleInit, OnModuleDestroy {
 
   private disconnect() {
     if (this.ws) {
+      const socket = this.ws;
+      this.ws = null;
       try {
-        this.ws.removeAllListeners();
-        this.ws.terminate();
-        this.ws = null;
+        socket.removeAllListeners();
+        // Attach a no-op error listener: calling terminate() while in CONNECTING state
+        // asynchronously emits "WebSocket was closed before the connection was established".
+        // Without a listener, Node.js throws an uncaught 'error' event and crashes the process.
+        socket.on('error', () => undefined);
+        socket.terminate();
       } catch (err) {
         this.logger.error('Error during WebSocket disconnect:', err);
       }

@@ -41,8 +41,14 @@ const VALID_UNIVERSES = new Set(['ALL', 'TOP10', 'TOP20', 'TOP30', 'TOP50', 'TOP
 
 // Kiểm tra nhanh sơ bộ ở tầng API (hàng rào thực thi thật nằm tại Python AST Guard + Subprocess Sandbox)
 const QUICK_FORBIDDEN_PATTERNS: Array<{ pattern: RegExp; label: string }> = [
-  { pattern: /\bimport\s+(os|sys|subprocess|socket|requests|urllib|http|shutil|ctypes|pickle|importlib)\b/, label: 'forbidden import' },
-  { pattern: /\bfrom\s+(os|sys|subprocess|socket|requests|urllib|http|shutil|ctypes|pickle|importlib)\b/, label: 'forbidden from-import' },
+  {
+    pattern: /\bimport\s+(os|sys|subprocess|socket|requests|urllib|http|shutil|ctypes|pickle|importlib)\b/,
+    label: 'forbidden import',
+  },
+  {
+    pattern: /\bfrom\s+(os|sys|subprocess|socket|requests|urllib|http|shutil|ctypes|pickle|importlib)\b/,
+    label: 'forbidden from-import',
+  },
   { pattern: /\b(eval|exec|compile|__import__|open)\s*\(/, label: 'forbidden builtin call' },
   { pattern: /__(subclasses|globals|builtins|bases|mro|code)__/, label: 'forbidden dunder escape' },
 ];
@@ -110,9 +116,13 @@ export class BotAgentService implements OnModuleInit {
     }
 
     const mode = rawConfig.mode === 'FUTURES_LONG_SHORT' ? 'FUTURES_LONG_SHORT' : 'SPOT_LONG_ONLY';
-    const universe = String(rawConfig.universe || 'TOP30').trim().toUpperCase();
+    const universe = String(rawConfig.universe || 'TOP30')
+      .trim()
+      .toUpperCase();
     if (!VALID_UNIVERSES.has(universe)) {
-      throw new BadRequestException(`Universe không hợp lệ: ${universe} (hỗ trợ: ${Array.from(VALID_UNIVERSES).join(', ')})`);
+      throw new BadRequestException(
+        `Universe không hợp lệ: ${universe} (hỗ trợ: ${Array.from(VALID_UNIVERSES).join(', ')})`,
+      );
     }
 
     const interval = String(rawConfig.interval || '1h').trim();
@@ -338,7 +348,9 @@ export class BotAgentService implements OnModuleInit {
       return 'ACK';
     }
     if (p.version !== undefined && p.version !== agent.version) {
-      this.logger.warn(`Ignoring stale simulation result for BotAgent #${agent.id} (got v${p.version}, current v${agent.version})`);
+      this.logger.warn(
+        `Ignoring stale simulation result for BotAgent #${agent.id} (got v${p.version}, current v${agent.version})`,
+      );
       return 'ACK';
     }
 
@@ -391,14 +403,11 @@ export class BotAgentService implements OnModuleInit {
     if (query.mine === 'true') {
       qb.where('a.creator_user_id = :userId', { userId });
     } else {
-      qb.where(
-        '(a.status = :activeStatus AND a.visibility = :publicVis) OR a.creator_user_id = :userId',
-        {
-          activeStatus: BotAgentStatusEnum.ACTIVE,
-          publicVis: BotAgentVisibilityEnum.PUBLIC,
-          userId,
-        },
-      );
+      qb.where('(a.status = :activeStatus AND a.visibility = :publicVis) OR a.creator_user_id = :userId', {
+        activeStatus: BotAgentStatusEnum.ACTIVE,
+        publicVis: BotAgentVisibilityEnum.PUBLIC,
+        userId,
+      });
     }
 
     if (query.interval) {
@@ -429,7 +438,10 @@ export class BotAgentService implements OnModuleInit {
       throw new NotFoundException('Không tìm thấy Bot Agent');
     }
     const isOwner = agent.creatorUserId === userId;
-    if (!isOwner && (agent.visibility !== BotAgentVisibilityEnum.PUBLIC || agent.status !== BotAgentStatusEnum.ACTIVE)) {
+    if (
+      !isOwner &&
+      (agent.visibility !== BotAgentVisibilityEnum.PUBLIC || agent.status !== BotAgentStatusEnum.ACTIVE)
+    ) {
       throw new ForbiddenException('Bot Agent này đang ở chế độ riêng tư hoặc chưa được kích hoạt');
     }
 

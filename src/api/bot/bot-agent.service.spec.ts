@@ -1,11 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
 import BigNumber from 'bignumber.js';
-import {
-  BotAgentStatusEnum,
-  BotAgentVisibilityEnum,
-  BotTypeEnum,
-  ExecutionModeEnum,
-} from 'src/constant/trading.enum';
+import { BotAgentStatusEnum, BotAgentVisibilityEnum, BotTypeEnum, ExecutionModeEnum } from 'src/constant/trading.enum';
 import { BotAgent } from 'src/entities/bot-agent.entity';
 import { BotAgentService } from './bot-agent.service';
 import { computeTimeWeightedReturnPct } from './bot-analytics.service';
@@ -258,14 +253,7 @@ class Alpha:
 
     // Rebalance 2: BTC rises +20% (60000), ETH rises +10% (2750) -> exit 100% to cash
     const prices2: Record<string, string> = { BTCUSDT: '60000', ETHUSDT: '2750' };
-    const r2 = applyModelRebalance(
-      r1.positions,
-      r1.peakNav,
-      r1.maxDrawdownPct,
-      [],
-      (s) => prices2[s] ?? null,
-      'reb-2',
-    );
+    const r2 = applyModelRebalance(r1.positions, r1.peakNav, r1.maxDrawdownPct, [], (s) => prices2[s] ?? null, 'reb-2');
     // Expected ~ +15% gain minus ~0.2% round-trip fee -> NAV ~ 114.77
     expect(new BigNumber(r2.nav).toNumber()).toBeGreaterThan(114.5);
     expect(new BigNumber(r2.roiPct).toNumber()).toBeGreaterThan(14.5);
