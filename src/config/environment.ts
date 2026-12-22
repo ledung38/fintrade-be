@@ -34,6 +34,10 @@ export const ENV = {
     ORDER_DLQ: 'orders.dlq',
     REBALANCE_QUEUE: 'trading.rebalance',
     REBALANCE_DLQ: 'trading.rebalance.dlq',
+    SIMULATION_QUEUE: 'bot.simulation',
+    SIMULATION_DLQ: 'bot.simulation.dlq',
+    SIMULATION_RESULT_QUEUE: 'bot.simulation.result',
+    SIMULATION_RESULT_DLQ: 'bot.simulation.result.dlq',
     EVENT_EXCHANGE: 'fintrade.events',
   },
   KAFKA: {
@@ -73,6 +77,16 @@ export const ENV = {
   SECURITY: {
     CREDENTIAL_ENCRYPTION_KEY:
       process.env.CREDENTIAL_ENCRYPTION_KEY || 'fintrade-dev-aes-256-gcm-master-key-change-in-production',
+  },
+  BOT_AGENT: {
+    MAX_AGENTS_PER_USER: Number(process.env.BOT_AGENT_MAX_PER_USER) || 10,
+    MAX_FILES_PER_AGENT: Number(process.env.BOT_AGENT_MAX_FILES) || 10,
+    MAX_FILE_BYTES: Number(process.env.BOT_AGENT_MAX_FILE_BYTES) || 102400,
+    SIM_GATE_MIN_SHARPE: Number(process.env.SIM_GATE_MIN_SHARPE ?? 0.5),
+    SIM_GATE_MAX_DRAWDOWN_PCT: Number(process.env.SIM_GATE_MAX_DRAWDOWN_PCT ?? 35),
+    SIM_GATE_MIN_ACTIVE_RATIO: Number(process.env.SIM_GATE_MIN_ACTIVE_RATIO ?? 0.05),
+    SIM_GATE_MIN_RETURN_PCT: Number(process.env.SIM_GATE_MIN_RETURN_PCT ?? 0),
+    SIM_GATE_MAX_MS_PER_BAR: Number(process.env.SIM_GATE_MAX_MS_PER_BAR ?? 500),
   },
   JWT: {
     JWT_SECRET: process.env.JWT_SECRET || 'super-jwt-secret-key-change-me-in-production',

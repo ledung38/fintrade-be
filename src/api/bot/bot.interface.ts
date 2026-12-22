@@ -31,6 +31,7 @@ export interface TargetPortfolioAllocation {
  */
 export interface TargetPortfolioPayload {
   rebalanceId: string; // Deterministic: `${strategyCode}:${universe}:${interval}:${candleOpenTime}`
+  botAgentId?: number;
   strategyCode: string;
   mode: 'SPOT_LONG_ONLY' | 'FUTURES_LONG_SHORT';
   universe: string;
@@ -53,6 +54,7 @@ export interface GridLevelState {
 
 export interface BotRuntimeState {
   botId: number;
+  botAgentId?: number | null;
   userId: number;
   symbol: string;
   botType: BotTypeEnum;

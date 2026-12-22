@@ -210,31 +210,119 @@ class TestPortfolioComboEngineAndAdapter(unittest.TestCase):
             os.path.join(os.path.dirname(__file__), "..", "strategies_config.json")
         )
         specs = load_portfolio_strategies(cfg_path)
-        self.assertGreaterEqual(len(specs), 1)
-        self.assertEqual(specs[0].strategy_code, "combo_spot_top30_1h")
+        by_code = {s.strategy_code: s for s in specs}
 
-        # Run built-in momentum combo on synthetic data
-        symbols = ["BTCUSDT", "SOLUSDT", "ZECUSDT"]
-        buf = self._build_buffer(symbols, n_bars=35)
-        gdata = build_panel_global_data(buf, symbols, "1h", "TOP30")
-        engine = PortfolioComboEngine(loader=BQSimModuleLoader(""))
-        allocs = engine.evaluate_strategy(specs[0], gdata)
-        self.assertGreater(len(allocs), 0)
+        # All 10 research-validated BQSim strategies (2 combos + 8 pool alphas) enabled; all smoke/demo disabled
+        expected_enabled = {
+            "pool_1d_combo_invvol",
+            "alpha_ai_1d_20261218_27",
+            "alpha_ai_1d_20261218_28",
+            "alpha_ai_1d_20261218_39",
+            "alpha_ai_1d_20261218_43",
+            "alpha_ai_20261212_168",
+            "alpha_ai_20261212_25",
+            "pool_1h_combo_invvol",
+            "alpha_ai_1h_20261219_13",
+            "alpha_ai_1h_20261219_19",
+        }
+        self.assertEqual(set(by_code.keys()), expected_enabled)
+        for code in by_code:
+            self.assertFalse(code.startswith("smoke_test_"))
+
+        spec_1d = by_code["pool_1d_combo_invvol"]
+        self.assertEqual(spec_1d.mode, "SPOT_LONG_ONLY")
+        self.assertEqual(spec_1d.universe, "TOP30")
+        self.assertEqual(spec_1d.interval, "1d")
+        self.assertTrue(spec_1d.requires_derivatives)
+        self.assertEqual(len(spec_1d.components), 6)
+        self.assertAlmostEqual(sum(c.weight for c in spec_1d.components), 1.0, places=4)
+
+        spec_1h = by_code["pool_1h_combo_invvol"]
+        self.assertEqual(spec_1h.mode, "SPOT_LONG_ONLY")
+        self.assertEqual(spec_1h.universe, "TOP20")
+        self.assertEqual(spec_1h.interval, "1h")
+        self.assertTrue(spec_1h.requires_derivatives)
+        self.assertEqual(len(spec_1h.components), 2)
+        self.assertAlmostEqual(sum(c.weight for c in spec_1h.components), 1.0, places=4)
 
         payload = build_rebalance_payload(
-            strategy_code=specs[0].strategy_code,
-            mode=specs[0].mode,
-            universe=specs[0].universe,
-            interval=specs[0].interval,
+            strategy_code=spec_1h.strategy_code,
+            mode=spec_1h.mode,
+            universe=spec_1h.universe,
+            interval=spec_1h.interval,
             candle_open_time=1767657600000,
             candle_close_time=1767661199999,
-            allocations=allocs,
+            allocations=[{"symbol": "BTCUSDT", "weight": "0.40000000", "refPrice": "90000"}],
             generated_at_ms=1767661201500,
         )
-        self.assertEqual(payload["rebalanceId"], "combo_spot_top30_1h:TOP30:1h:1767657600000")
+        self.assertEqual(payload["rebalanceId"], "pool_1h_combo_invvol:TOP20:1h:1767657600000")
         self.assertEqual(payload["mode"], "SPOT_LONG_ONLY")
-        self.assertEqual(payload["universe"], "TOP30")
+        self.assertEqual(payload["universe"], "TOP20")
         self.assertEqual(payload["interval"], "1h")
+
+    def test_production_pool_combos_execute_cleanly_against_real_bqsim_alphas(self):
+        bqsim_repo = r"D:\WORKSPACE\research\BQSim"
+        cfg_path = os.path.abspath(
+            os.path.join(os.path.dirname(__file__), "..", "strategies_config.json")
+        )
+        if not os.path.exists(
+            os.path.join(bqsim_repo, "research_factory", "pool", "1d", "alphas", "alpha_ai_1d_20261218_27.py")
+        ):
+            self.skipTest("BQSim pool alphas not found on host")
+
+        specs = {s.strategy_code: s for s in load_portfolio_strategies(cfg_path)}
+        engine = PortfolioComboEngine(loader=BQSimModuleLoader(bqsim_repo))
+        tickers = [
+            "BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT",
+            "TRXUSDT", "ADAUSDT", "DOGEUSDT", "AVAXUSDT", "SUIUSDT",
+            "LINKUSDT", "DOTUSDT", "TONUSDT", "NEARUSDT", "ATOMUSDT",
+        ]
+        rng = np.random.default_rng(42)
+
+        for code, interval, step_ms in [
+            ("pool_1d_combo_invvol", "1d", 86_400_000),
+            ("pool_1h_combo_invvol", "1h", 3_600_000),
+        ]:
+            spec = specs[code]
+            buf = CandleBuffer(max_size=400)
+            dcache = DerivativesCache()
+            n_bars = 260
+            t0 = 1700000000000
+            for idx_s, sym in enumerate(tickers):
+                px = 100.0 * (idx_s + 1)
+                candles = []
+                basis_rows = []
+                fr_rows = []
+                for i in range(n_bars):
+                    ot = t0 + i * step_ms
+                    # Mild uptrend + realistic noise so regime gates and vol floors pass
+                    ret = 0.004 + float(rng.normal(0.0, 0.025))
+                    px = max(1.0, px * (1.0 + ret))
+                    c = _make_candle(sym, interval, ot, px)
+                    c["closeTime"] = ot + step_ms - 1
+                    c["quoteVolume"] = f"{5_000_000.0 * (20 - idx_s):.4f}"
+                    # Accelerating positive OFI in recent bars
+                    tb_ratio = 0.65 if i >= n_bars - 40 else 0.54
+                    c["takerBuyVolume"] = f"{1000.0 * tb_ratio:.4f}"
+                    c["takerBuyQuoteVolume"] = f"{5_000_000.0 * (20 - idx_s) * tb_ratio:.4f}"
+                    candles.append(c)
+                    b_val = 0.0008 if i >= n_bars - 15 else 0.0002
+                    basis_rows.append([ot, "0.0001", f"{b_val + 0.0002:.6f}", "-0.0001", f"{b_val:.6f}", "0", ot + step_ms - 1])
+                    if i % 8 == 0 or interval == "1d":
+                        fr_rows.append({"fundingTime": ot, "fundingRate": "0.00015"})
+                buf.load_initial(sym, interval, candles)
+                dcache.load_basis_rows(sym, interval, basis_rows)
+                dcache.load_funding_rows(sym, interval, fr_rows)
+
+            gd = build_panel_global_data(buf, tickers, interval, spec.universe, derivatives_cache=dcache)
+            self.assertIsNotNone(gd)
+            allocs = engine.evaluate_strategy(spec, gd)
+            self.assertGreater(len(allocs), 0, f"{code} should produce non-empty allocations on bullish synthetic panel")
+            total_w = sum(Decimal(a["weight"]) for a in allocs)
+            self.assertLessEqual(total_w, Decimal("1.00000000"))
+            for a in allocs:
+                self.assertGreater(Decimal(a["weight"]), Decimal("0"))
+                self.assertLessEqual(Decimal(a["weight"]), Decimal("0.40000000"))
 
     def test_real_bqsim_transformer_loads_cleanly_when_repo_present(self):
         bqsim_repo = r"D:\WORKSPACE\research\BQSim"

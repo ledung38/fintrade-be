@@ -11,6 +11,8 @@ export const EntityNameConst = Object.freeze({
   ORDER: 'order',
   TRADE: 'trade',
   BOT_CONFIG: 'bot_config',
+  BOT_AGENT: 'bot_agent',
+  BOT_AGENT_EQUITY_SNAPSHOT: 'bot_agent_equity_snapshot',
   BOT_POSITION: 'bot_position',
   MARKET_CANDLE: 'market_candle',
   UNIVERSE_SNAPSHOT: 'universe_snapshot',

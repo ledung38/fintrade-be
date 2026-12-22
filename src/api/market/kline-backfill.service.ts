@@ -23,6 +23,7 @@ export class KlineBackfillService implements OnModuleInit {
   private readonly ON_DEMAND_CACHE_MAX_KEYS = 200;
   private readonly onDemandCache = new Map<string, { expiresAt: number; data: Candlestick[] }>();
   private readonly inFlightOnDemand = new Map<string, Promise<Candlestick[]>>();
+  private readonly inFlightQuantWarmup = new Map<string, Promise<void>>();
 
   constructor(
     private readonly binanceRest: BinanceRestService,
@@ -182,6 +183,69 @@ export class KlineBackfillService implements OnModuleInit {
     }
     this.totalBackfilledCandles += totalSaved;
     return totalSaved;
+  }
+
+  /**
+   * Phục vụ Quant Worker warm-up (`GET /api/market/klines`):
+   * - Fast path: trả O(1) từ CandleStore (RAM -> PostgreSQL) nếu đã đủ số nến & có dữ liệu Order Flow thật.
+   * - Nếu thiếu nến (altcoin TOP20/TOP30 mới đăng ký) hoặc chứa nến cũ trước migration (quoteVolume=0 & takerBuyQuoteVolume=0
+   *   dù volume > 0), tự động backfill từ Binance REST (in-flight dedupe) và lưu xuống DB + RAM trước khi trả về.
+   */
+  async getClosedKlinesForQuant(
+    symbol: string,
+    interval: KlineInterval,
+    limit = 1000,
+    endTime?: number,
+  ): Promise<Candlestick[]> {
+    const upperSymbol = symbol.trim().toUpperCase();
+    const maxBuffer = this.candleStore.MAX_BUFFER_SIZE ?? 1000;
+    const safeLimit = Math.min(Math.max(limit, 1), maxBuffer);
+
+    const stored = await this.candleStore.getClosedCandles(upperSymbol, interval, safeLimit, endTime);
+    if (endTime !== undefined) {
+      return stored;
+    }
+
+    const needsOrderFlowBackfill = stored.some(
+      (c) => Number(c.volume) > 0 && Number(c.quoteVolume ?? 0) === 0 && Number(c.takerBuyQuoteVolume ?? 0) === 0,
+    );
+    const needsHistoryBackfill = stored.length < safeLimit;
+
+    if (!needsHistoryBackfill && !needsOrderFlowBackfill) {
+      return stored;
+    }
+
+    const lockKey = `${upperSymbol}_${interval}_${safeLimit}`;
+    let pending = this.inFlightQuantWarmup.get(lockKey);
+    if (!pending) {
+      pending = (async () => {
+        try {
+          if (needsOrderFlowBackfill) {
+            const candles = await this.binanceRest.fetchKlines({
+              symbol: upperSymbol,
+              interval,
+              limit: safeLimit,
+              closedOnly: true,
+            });
+            const saved = await this.candleStore.saveClosedCandlesBatch(candles);
+            this.totalBackfilledCandles += saved;
+          } else {
+            const saved = await this.warmUpSymbolInterval(upperSymbol, interval, safeLimit);
+            this.totalBackfilledCandles += saved;
+          }
+        } catch (err) {
+          this.logger.warn(
+            `On-demand quant klines warm-up failed for ${upperSymbol} ${interval}: ${(err as Error).message}`,
+          );
+        } finally {
+          this.inFlightQuantWarmup.delete(lockKey);
+        }
+      })();
+      this.inFlightQuantWarmup.set(lockKey, pending);
+    }
+
+    await pending;
+    return this.candleStore.getClosedCandles(upperSymbol, interval, safeLimit);
   }
 
   /**

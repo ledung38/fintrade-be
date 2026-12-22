@@ -26,7 +26,9 @@
     "migration:create": "npm run typeorm -- migration:create ./src/migrations/$npm_config_name",
     "migration:revert": "nest build && npm run typeorm -- -d ./src/config/database.config.ts migration:revert",
     "seed": "ts-node --require tsconfig-paths/register ./src/seeding/default-seeding.ts",
-    "seed:prod": "node dist/seeding/default-seeding.js"
+    "seed:prod": "node dist/seeding/default-seeding.js",
+    "seed:bot-agents": "ts-node --require tsconfig-paths/register ./src/seeding/seed-bot-agents.ts",
+    "seed:bot-agents:prod": "node dist/seeding/seed-bot-agents.js"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.540.0",

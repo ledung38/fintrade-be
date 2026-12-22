@@ -33,7 +33,12 @@ export type OrderEventRoutingKey =
   | 'order.live_updated'
   | 'trade.executed';
 
-export type BotEventRoutingKey = 'bot.status' | 'bot.position.updated' | 'bot.equity.snapshot' | 'bot.execution';
+export type BotEventRoutingKey =
+  | 'bot.status'
+  | 'bot.position.updated'
+  | 'bot.equity.snapshot'
+  | 'bot.execution'
+  | 'bot.agent.updated';
 
 export interface OrderDomainEvent {
   event: OrderEventRoutingKey;
@@ -127,13 +132,27 @@ export interface BotExecutionDomainEvent {
   timestamp: number;
 }
 
+export interface BotAgentUpdatedDomainEvent {
+  event: 'bot.agent.updated';
+  botAgentId: number;
+  userId: number;
+  code: string;
+  name: string;
+  status: string;
+  version: number;
+  passed?: boolean;
+  summary: string;
+  timestamp: number;
+}
+
 export type AnyDomainEvent =
   | OrderDomainEvent
   | TradeDomainEvent
   | BotStatusDomainEvent
   | BotPositionUpdatedDomainEvent
   | BotEquitySnapshotDomainEvent
-  | BotExecutionDomainEvent;
+  | BotExecutionDomainEvent
+  | BotAgentUpdatedDomainEvent;
 
 export interface IdempotencyCacheRecord {
   status: 'PROCESSING' | 'COMPLETED';

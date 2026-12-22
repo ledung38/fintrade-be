@@ -703,6 +703,29 @@ Viết lại các tổ hợp chỉ báo (`TA-Lib`: `EMA`, `WMA/HMA`, `MACD`, `RS
    - `RealtimeConsumerService` (đang subscribe `#`) tự động chuyển tiếp các sự kiện `bot.*` vào kênh riêng tư `personal:<userId>` trên Centrifugo (`BOT_STATUS`, `BOT_POSITION_UPDATE`, `BOT_EQUITY_POINT`, `BOT_EXECUTION`).
    - **Client-Side Mark-to-Market (0 tải DB)**: Trình duyệt ghép `bot_position` với luồng giá live (`public:ticks:<symbol>`) bằng `BigNumber.js` và cập nhật $O(1)$ điểm cuối trên `BaselineSeries` (`series.update(...)`) mà không cần re-mount biểu đồ hay gọi API lặp lại.
 
+---
+
+### ADR 28: Bot Agent Marketplace, User Upload (`.py` + `.json`), AST/Subprocess Sandbox, Hard Simulation Gate & 3-Tier Profit Accounting
+
+#### Bối cảnh:
+Mô hình cũ gộp chung chiến lược và phiên chạy tiền của user vào 1 bảng `bot_config`, đồng thời `quant-worker` phụ thuộc trực tiếp vào volume repo `BQSim` và file tĩnh `strategies_config.json`. Điều này khiến người dùng không thể tự upload alpha, không có cổng kiểm định (Simulation Gate), không thể Copy Trade lẫn nhau, và không có thước đo lợi nhuận chuẩn cho bản thân con Bot.
+
+#### Quyết định kiến trúc:
+1. **Tách 2 thực thể cốt lõi (`Migration 1800000000000`)**:
+   - **`BotAgent` (`bot_agent`)**: Con Bot / Agent gốc gắn `creator_user_id`, lưu trữ trực tiếp `config_json` + `source_files` (`.py`) + `artifact_sha256` trong PostgreSQL (độc lập 100% với `BQSim` ở runtime). Vòng đời: `DRAFT -> SIMULATING -> ACTIVE | REJECTED -> PAUSED | ARCHIVED`.
+   - **`BotConfig` (mở rộng `bot_agent_id`, `net_capital_usdt`)**: Đóng vai trò `BotSubscription` (phiên Copy Trade của từng User với vốn & `executionMode` riêng). Hỗ trợ 1-click Copy Trade (`POST /api/bot-agents/:id/copy`) và fan-out 1-to-N từ 1 lần chạy alpha duy nhất trên `quant-worker`.
+2. **Bảo mật 2 lớp cho mã nguồn Python người dùng upload (`ast_guard.py` + `sandbox_runner.py`)**:
+   - **AST Static Security Guard**: Whitelist nghiêm ngặt import (`math`, `numpy`, `talib`, `statistics`, `collections`, `typing`, `decimal`, `functools`, `itertools`), chặn tuyệt đối `os`/`sys`/`subprocess`/`socket`/`requests`, chặn `eval`/`exec`/`open`/`getattr`, chặn mọi dunder escape (`__class__`, `__subclasses__`, `__globals__`, `__builtins__`).
+   - **Isolated Subprocess Sandbox**: Chạy mã người dùng trong tiến trình con `python -I` tách biệt với môi trường đã xóa sạch secrets (`env` rỗng), áp OS `resource.setrlimit` (`RLIMIT_AS`, `RLIMIT_CPU`, `RLIMIT_NOFILE`, `RLIMIT_NPROC=0`) trên Linux + hard wall-clock timeout, trao đổi dữ liệu qua `.npz` + JSON thuần.
+3. **Simulation Gate ép ngưỡng cứng (`simulation_engine.py` + RabbitMQ `bot.simulation` / `bot.simulation.result`)**:
+   - Tự động chạy causal bar-by-bar backtest trên dữ liệu nến lịch sử thật của FinTrade (kèm `perp_basis`/`funding_rate` nếu `requiresDerivatives=true`), chạy **Look-Ahead Bias Perturbation Test** trên 3 mốc lịch sử (xáo trộn dữ liệu tương lai `> di`, yêu cầu sai lệch `<= 1e-9`), và ép các ngưỡng cứng (`Sharpe >= 0.5`, `MaxDD <= 35%`, `TotalReturn > 0%`, `ActiveRatio >= 5%`, `<= 500 ms/bar`).
+   - Pass $\rightarrow$ tự chuyển `ACTIVE`, chụp `ACTIVATE` Model NAV snapshot, phát sự kiện `bot.agent.updated` qua Centrifugo, và `quant-worker` tự **hot-reload** qua `GET /api/bot-agents/internal/active` (`X-Api-Key`).
+4. **Hạch toán 3 tầng Profit bằng `BigNumber.js`**:
+   - **Tầng 1 (Bot Agent Profit)**: `BotModelPortfolioService` duy trì Virtual Model Portfolio (`NAV = 100.00000000`, phí `0.1%`, bảng `bot_agent_equity_snapshot` + Cron 15 phút) độc lập hoàn toàn với nạp/rút của người copy.
+   - **Tầng 2 (User Subscription Profit)**: `bot_position`, `trade.bot_id`, `bot_equity_snapshot` và Self-Audit `GET /api/bots/:id/audit` cô lập theo từng phiên copy.
+   - **Tầng 3 (Personal Portfolio TWR)**: Bổ sung `computeTimeWeightedReturnPct()` trong `BotAnalyticsService` loại bỏ sai lệch khi User nạp/rút tiền giữa kỳ.
+
+
 
 
 

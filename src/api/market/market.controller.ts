@@ -121,7 +121,7 @@ export class MarketController {
     type: Object,
   })
   async getClosedKlines(@Query() query: GetKlinesDto) {
-    return this.candleStore.getClosedCandles(
+    return this.klineBackfill.getClosedKlinesForQuant(
       query.symbol,
       (query.interval || '5m') as KlineInterval,
       query.limit || 1000,
