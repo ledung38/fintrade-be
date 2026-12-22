@@ -2,7 +2,7 @@
   "strategies": [
     {
       "strategyCode": "combo_spot_top30_1h",
-      "enabled": true,
+      "enabled": false,
       "mode": "SPOT_LONG_ONLY",
       "universe": "TOP30",
       "interval": "1h",
@@ -31,7 +31,7 @@
     },
     {
       "strategyCode": "smoke_test_5m",
-      "enabled": true,
+      "enabled": false,
       "mode": "SPOT_LONG_ONLY",
       "universe": "TOP10",
       "interval": "5m",
@@ -56,7 +56,7 @@
     },
     {
       "strategyCode": "smoke_test_30m_via_15m",
-      "enabled": true,
+      "enabled": false,
       "mode": "SPOT_LONG_ONLY",
       "universe": "TOP10",
       "interval": "15m",
@@ -81,7 +81,7 @@
     },
     {
       "strategyCode": "smoke_test_1h",
-      "enabled": true,
+      "enabled": false,
       "mode": "SPOT_LONG_ONLY",
       "universe": "TOP10",
       "interval": "1h",
@@ -106,7 +106,7 @@
     },
     {
       "strategyCode": "smoke_test_4h",
-      "enabled": true,
+      "enabled": false,
       "mode": "SPOT_LONG_ONLY",
       "universe": "TOP10",
       "interval": "4h",
@@ -131,7 +131,7 @@
     },
     {
       "strategyCode": "smoke_test_1d",
-      "enabled": true,
+      "enabled": false,
       "mode": "SPOT_LONG_ONLY",
       "universe": "TOP10",
       "interval": "1d",

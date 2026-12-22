@@ -9,6 +9,7 @@ import { UniverseService } from 'src/api/market/universe.service';
 import { OrderRabbitmqService } from 'src/api/order/order-rabbitmq.service';
 import { OrderService } from 'src/api/order/order.service';
 import {
+  BotAgentStatusEnum,
   BotTypeEnum,
   ExecutionModeEnum,
   MarginModeEnum,
@@ -18,6 +19,7 @@ import {
   OrderTypeEnum,
   PositionSideEnum,
 } from 'src/constant/trading.enum';
+import { BotAgent } from 'src/entities/bot-agent.entity';
 import { BotConfig } from 'src/entities/bot-config.entity';
 import { BotPosition } from 'src/entities/bot-position.entity';
 import { Repository } from 'typeorm';
@@ -28,6 +30,7 @@ import {
   TargetPortfolioPayload,
 } from './bot.interface';
 import { BotAnalyticsService } from './bot-analytics.service';
+import { BotModelPortfolioService } from './bot-model-portfolio.service';
 
 const DEFAULT_REBALANCE_STALENESS_MS: Record<KlineInterval, number> = {
   '1m': 20_000,
@@ -120,6 +123,10 @@ export class PortfolioRebalancerService {
     private readonly binanceIngestion: BinanceIngestionService,
     @Optional() private readonly botAnalytics?: BotAnalyticsService,
     @Optional() private readonly rabbitmqService?: OrderRabbitmqService,
+    @Optional() private readonly modelPortfolioService?: BotModelPortfolioService,
+    @Optional()
+    @InjectRepository(BotAgent)
+    private readonly botAgentRepo?: Repository<BotAgent>,
   ) {}
 
   async startBot(bot: BotConfig): Promise<void> {
@@ -140,6 +147,7 @@ export class PortfolioRebalancerService {
 
     const state: BotRuntimeState = {
       botId: bot.id,
+      botAgentId: bot.botAgentId ?? null,
       userId: bot.userId,
       symbol: (bot.symbol || params.universe).toUpperCase(),
       botType: BotTypeEnum.PORTFOLIO_REBALANCE,
@@ -199,6 +207,35 @@ export class PortfolioRebalancerService {
       }
     }
 
+    // Bổ sung nhu cầu kline cho toàn bộ BotAgent đang ACTIVE (để Model Portfolio luôn nhận nến đóng kể cả khi chưa có user copy)
+    if (this.botAgentRepo) {
+      const activeAgents = await this.botAgentRepo.find({
+        where: { status: BotAgentStatusEnum.ACTIVE },
+      });
+      for (const agent of activeAgents) {
+        if (!agent.universe || !agent.candleInterval) continue;
+        if (!(KLINE_INTERVALS as string[]).includes(agent.candleInterval)) continue;
+        const marketMode = agent.mode === 'FUTURES_LONG_SHORT' ? MarketModeEnum.FUTURES : MarketModeEnum.SPOT;
+        const snapshot = await this.universeService.getUniverse(agent.universe, marketMode);
+        const symbols =
+          snapshot && snapshot.symbols.length > 0
+            ? snapshot.symbols
+            : this.candleAggregator
+                .getSupportedSymbols()
+                .slice(0, 30)
+                .map((s) => s.symbol);
+
+        for (const sym of symbols) {
+          let set = targets.get(sym);
+          if (!set) {
+            set = new Set<KlineInterval>();
+            targets.set(sym, set);
+          }
+          set.add(agent.candleInterval as KlineInterval);
+        }
+      }
+    }
+
     await this.binanceIngestion.syncDemandKlineTargets(targets);
   }
 
@@ -237,9 +274,23 @@ export class PortfolioRebalancerService {
       }
     }
 
-    const matchingBots = Array.from(this.activeBots.values()).filter(
-      (b) => b.isActive && b.strategyCode === payload.strategyCode && b.candleInterval === payload.interval,
-    );
+    // 1. Cập nhật Virtual Model Portfolio của BotAgent (Tầng 1 Bot Profit - độc lập số lượng copier)
+    if (this.modelPortfolioService) {
+      try {
+        await this.modelPortfolioService.onAgentRebalance(payload);
+      } catch (err) {
+        this.logger.warn(`Model portfolio update error for [${payload.rebalanceId}]: ${(err as Error).message}`);
+      }
+    }
+
+    // 2. Fan-out tới toàn bộ BotSubscription đang active (khớp theo botAgentId hoặc strategyCode + interval)
+    const matchingBots = Array.from(this.activeBots.values()).filter((b) => {
+      if (!b.isActive) return false;
+      if (payload.botAgentId !== undefined && b.botAgentId === payload.botAgentId) {
+        return true;
+      }
+      return b.strategyCode === payload.strategyCode && b.candleInterval === payload.interval;
+    });
 
     if (matchingBots.length === 0) {
       this.totalSkippedNoMatch += 1;

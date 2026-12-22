@@ -50,10 +50,35 @@ class RabbitMqSignalPublisher:
             },
         )
 
+        # Simulation Result Queue Topology (khớp 1:1 với NestJS OrderRabbitmqService)
+        self._channel.exchange_declare(
+            exchange=self.config.rabbitmq_simulation_result_dlx,
+            exchange_type="direct",
+            durable=True,
+        )
+        self._channel.queue_declare(
+            queue=self.config.rabbitmq_simulation_result_dlq,
+            durable=True,
+        )
+        self._channel.queue_bind(
+            queue=self.config.rabbitmq_simulation_result_dlq,
+            exchange=self.config.rabbitmq_simulation_result_dlx,
+            routing_key=self.config.rabbitmq_simulation_result_dlq,
+        )
+        self._channel.queue_declare(
+            queue=self.config.rabbitmq_simulation_result_queue,
+            durable=True,
+            arguments={
+                "x-dead-letter-exchange": self.config.rabbitmq_simulation_result_dlx,
+                "x-dead-letter-routing-key": self.config.rabbitmq_simulation_result_dlq,
+            },
+        )
+
         self._channel.confirm_delivery()
         logger.info(
-            "RabbitMQ publisher ready on queue=[%s]",
+            "RabbitMQ publisher ready on queues=[%s, %s]",
             self.config.rabbitmq_rebalance_queue,
+            self.config.rabbitmq_simulation_result_queue,
         )
 
     def _publish_to_queue(self, queue_name: str, payload: dict, message_id: str) -> None:
@@ -93,6 +118,14 @@ class RabbitMqSignalPublisher:
             self.config.rabbitmq_rebalance_queue,
             rebalance_payload,
             rebalance_payload["rebalanceId"],
+        )
+
+    def publish_simulation_result(self, result_payload: dict) -> None:
+        msg_id = f"simres-{result_payload.get('botAgentId', 0)}-{result_payload.get('version', 1)}"
+        self._publish_to_queue(
+            self.config.rabbitmq_simulation_result_queue,
+            result_payload,
+            msg_id,
         )
 
     def close(self) -> None:

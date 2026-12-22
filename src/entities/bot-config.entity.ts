@@ -2,13 +2,18 @@ import { EntityNameConst } from 'src/constant/entity-name';
 import { BotTypeEnum, ExecutionModeEnum, MarketModeEnum } from 'src/constant/trading.enum';
 import { Column, Entity, Index, JoinColumn, ManyToOne } from 'typeorm';
 import { Admin } from './admin.entity';
+import { BotAgent } from './bot-agent.entity';
 import { AbstractTimeEntity } from './entity.interface';
 
 @Entity(EntityNameConst.BOT_CONFIG)
 @Index(['userId', 'symbol', 'botType'])
+@Index(['botAgentId', 'isActive'])
 export class BotConfig extends AbstractTimeEntity {
   @Column({ name: 'user_id', type: 'int' })
   userId: number;
+
+  @Column({ name: 'bot_agent_id', type: 'int', nullable: true })
+  botAgentId: number | null;
 
   @Column({
     name: 'bot_type',
@@ -56,6 +61,15 @@ export class BotConfig extends AbstractTimeEntity {
   credentialId: number | null;
 
   @Column({
+    name: 'net_capital_usdt',
+    type: 'numeric',
+    precision: 28,
+    scale: 8,
+    nullable: true,
+  })
+  netCapitalUsdt: string | null;
+
+  @Column({
     name: 'realized_pnl',
     type: 'numeric',
     precision: 28,
@@ -76,4 +90,8 @@ export class BotConfig extends AbstractTimeEntity {
   @ManyToOne(() => Admin, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'user_id' })
   user: Admin;
+
+  @ManyToOne(() => BotAgent, { onDelete: 'SET NULL', nullable: true })
+  @JoinColumn({ name: 'bot_agent_id' })
+  botAgent?: BotAgent | null;
 }

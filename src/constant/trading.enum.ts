@@ -74,3 +74,17 @@ export enum ExchangeEnvironmentEnum {
   TESTNET = 'TESTNET',
   LIVE = 'LIVE',
 }
+
+export enum BotAgentStatusEnum {
+  DRAFT = 'DRAFT',
+  SIMULATING = 'SIMULATING',
+  ACTIVE = 'ACTIVE',
+  REJECTED = 'REJECTED',
+  PAUSED = 'PAUSED',
+  ARCHIVED = 'ARCHIVED',
+}
+
+export enum BotAgentVisibilityEnum {
+  PUBLIC = 'PUBLIC',
+  PRIVATE = 'PRIVATE',
+}

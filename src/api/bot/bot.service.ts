@@ -5,6 +5,7 @@ import { OrderRabbitmqService } from 'src/api/order/order-rabbitmq.service';
 import { TradeDomainEvent } from 'src/api/order/order.interface';
 import { BotTypeEnum, ExecutionModeEnum, MarketModeEnum } from 'src/constant/trading.enum';
 import { CreateBotDto } from 'src/dto/bot-dto/create-bot.dto';
+import { BotAgent } from 'src/entities/bot-agent.entity';
 import { BotConfig } from 'src/entities/bot-config.entity';
 import { Repository } from 'typeorm';
 import { SignalPipelineStatus } from './bot.interface';
@@ -25,6 +26,9 @@ export class BotService implements OnModuleInit {
     @Optional() private readonly portfolioRebalancer?: PortfolioRebalancerService,
     @Optional() private readonly credentialService?: ExchangeCredentialService,
     @Optional() private readonly botAnalytics?: BotAnalyticsService,
+    @Optional()
+    @InjectRepository(BotAgent)
+    private readonly botAgentRepo?: Repository<BotAgent>,
   ) {}
 
   async onModuleInit() {
@@ -101,6 +105,7 @@ export class BotService implements OnModuleInit {
 
     const bot = this.botConfigRepo.create({
       userId,
+      botAgentId: dto.botAgentId ?? null,
       name: dto.name,
       botType: dto.botType,
       symbol: resolvedSymbol,
@@ -108,6 +113,7 @@ export class BotService implements OnModuleInit {
       leverage: dto.leverage || 1,
       executionMode,
       credentialId,
+      netCapitalUsdt: dto.parameters?.budgetUsdt ? String(dto.parameters.budgetUsdt) : null,
       parameters: dto.parameters,
       isActive: false,
       realizedPnl: '0.00000000',
@@ -171,6 +177,7 @@ export class BotService implements OnModuleInit {
     bot.isActive = true;
     bot.lastRunAt = new Date();
     const saved = await this.botConfigRepo.save(bot);
+    await this.syncAgentCopiersCount(saved.botAgentId);
     if (this.botAnalytics) {
       void this.botAnalytics.captureBotSnapshot(saved, 'START').catch((err) => {
         this.logger.warn(`Failed to capture START snapshot for bot #${saved.id}: ${(err as Error).message}`);
@@ -198,6 +205,7 @@ export class BotService implements OnModuleInit {
 
     bot.isActive = false;
     const saved = await this.botConfigRepo.save(bot);
+    await this.syncAgentCopiersCount(saved.botAgentId);
     if (this.botAnalytics) {
       void this.botAnalytics.captureBotSnapshot(saved, 'STOP').catch((err) => {
         this.logger.warn(`Failed to capture STOP snapshot for bot #${saved.id}: ${(err as Error).message}`);
@@ -247,6 +255,17 @@ export class BotService implements OnModuleInit {
       await this.stopBot(userId, botId);
     }
     await this.botConfigRepo.delete({ id: botId });
+    await this.syncAgentCopiersCount(bot.botAgentId);
+  }
+
+  private async syncAgentCopiersCount(botAgentId: number | null | undefined): Promise<void> {
+    if (!botAgentId || !this.botAgentRepo) return;
+    try {
+      const count = await this.botConfigRepo.count({ where: { botAgentId, isActive: true } });
+      await this.botAgentRepo.update({ id: botAgentId }, { activeCopiersCount: count });
+    } catch (err) {
+      this.logger.warn(`Failed to sync activeCopiersCount for BotAgent #${botAgentId}: ${(err as Error).message}`);
+    }
   }
 
   /**

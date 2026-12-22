@@ -99,28 +99,32 @@ services:
       OPENBLAS_NUM_THREADS: '1'
       MKL_NUM_THREADS: '1'
       FINTRADE_API_URL: http://fintrade-be:8000
+      FINTRADE_API_KEY: ${API_KEY}
       KAFKA_BROKERS: kafka:29092
       KAFKA_TOPIC_CANDLES: market.candles
       KAFKA_GROUP_ID: fintrade-quant-worker
       RABBITMQ_URI: amqp://${RABBITMQ_USER:-fintrade}:${RABBITMQ_PASS}@rabbitmq:5672
-      RABBITMQ_SIGNAL_QUEUE: trading.signals
-      RABBITMQ_SIGNAL_DLX: signals.dlx
-      RABBITMQ_SIGNAL_DLQ: trading.signals.dlq
       RABBITMQ_REBALANCE_QUEUE: trading.rebalance
       RABBITMQ_REBALANCE_DLX: rebalance.dlx
       RABBITMQ_REBALANCE_DLQ: trading.rebalance.dlq
-      SYMBOLS: ${QUANT_SYMBOLS:-BTCUSDT,ETHUSDT,SOLUSDT}
-      INTERVALS: ${BINANCE_KLINE_INTERVALS:-1m,5m,15m,1h,4h,1d}
+      RABBITMQ_SIMULATION_QUEUE: bot.simulation
+      RABBITMQ_SIMULATION_DLX: simulation.dlx
+      RABBITMQ_SIMULATION_DLQ: bot.simulation.dlq
+      RABBITMQ_SIMULATION_RESULT_QUEUE: bot.simulation.result
+      RABBITMQ_SIMULATION_RESULT_DLX: simulation.result.dlx
+      RABBITMQ_SIMULATION_RESULT_DLQ: bot.simulation.result.dlq
       WARMUP_BARS: ${KLINE_WARMUP_BARS:-1000}
-      ALPHA_RSI_PERIOD: 14
-      BQSIM_PATH: /opt/bqsim
-      STRATEGIES_CONFIG_PATH: /app/strategies_config.json
+      AGENT_SYNC_INTERVAL_SEC: ${AGENT_SYNC_INTERVAL_SEC:-30}
+      LEGACY_STRATEGIES_FALLBACK: ${LEGACY_STRATEGIES_FALLBACK:-false}
       BARRIER_TIMEOUT_SEC: 3.0
       ENABLE_DERIVATIVES_FEED: ${ENABLE_DERIVATIVES_FEED:-auto}
       DERIVATIVES_MAX_WORKERS: ${DERIVATIVES_MAX_WORKERS:-8}
       BINANCE_FAPI_URL: ${BINANCE_FAPI_URL:-https://fapi.binance.com}
-    volumes:
-      - ${BQSIM_HOST_PATH:-./BQSim}:/opt/bqsim:ro
+      SIM_GATE_MIN_SHARPE: ${SIM_GATE_MIN_SHARPE:-0.5}
+      SIM_GATE_MAX_DRAWDOWN_PCT: ${SIM_GATE_MAX_DRAWDOWN_PCT:-35}
+      SIM_GATE_MIN_ACTIVE_RATIO: ${SIM_GATE_MIN_ACTIVE_RATIO:-0.05}
+      SIM_GATE_MIN_RETURN_PCT: ${SIM_GATE_MIN_RETURN_PCT:-0}
+      SIM_GATE_MAX_MS_PER_BAR: ${SIM_GATE_MAX_MS_PER_BAR:-500}
     depends_on:
       fintrade-be:
         condition: service_healthy

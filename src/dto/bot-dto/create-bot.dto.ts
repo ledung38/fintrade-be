@@ -74,6 +74,18 @@ export class CreateBotDto {
   @Min(1)
   credentialId?: number;
 
+  @IsSwaggerNumber(
+    {
+      default: 1,
+      description: 'ID của BotAgent gốc (khi tạo phiên Copy Trade từ chợ /bots)',
+    },
+    false,
+  )
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  botAgentId?: number;
+
   @IsObject()
   @IsNotEmpty()
   parameters: Record<string, any>;
