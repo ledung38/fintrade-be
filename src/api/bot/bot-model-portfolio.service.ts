@@ -238,7 +238,9 @@ export class BotModelPortfolioService {
 
     const peakBN = new BigNumber(outcome.peakNav);
     const navBN = new BigNumber(outcome.nav);
-    const ddPctBN = peakBN.isGreaterThan(0) ? peakBN.minus(navBN).dividedBy(peakBN).multipliedBy(100) : new BigNumber(0);
+    const ddPctBN = peakBN.isGreaterThan(0)
+      ? peakBN.minus(navBN).dividedBy(peakBN).multipliedBy(100)
+      : new BigNumber(0);
 
     await this.snapshotRepo.save(
       this.snapshotRepo.create({
@@ -270,7 +272,9 @@ export class BotModelPortfolioService {
 
     const prevPeakBN = new BigNumber(agent.livePeakNav || '100');
     const peakBN = navBN.isGreaterThan(prevPeakBN) ? navBN : prevPeakBN;
-    const ddPctBN = peakBN.isGreaterThan(0) ? peakBN.minus(navBN).dividedBy(peakBN).multipliedBy(100) : new BigNumber(0);
+    const ddPctBN = peakBN.isGreaterThan(0)
+      ? peakBN.minus(navBN).dividedBy(peakBN).multipliedBy(100)
+      : new BigNumber(0);
     const prevMaxDdBN = new BigNumber(agent.liveMaxDrawdownPct || '0');
     const maxDdBN = ddPctBN.isGreaterThan(prevMaxDdBN) ? ddPctBN : prevMaxDdBN;
     const roiPctBN = navBN.minus(INITIAL_MODEL_NAV);

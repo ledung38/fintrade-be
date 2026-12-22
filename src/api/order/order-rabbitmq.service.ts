@@ -238,9 +238,7 @@ export class OrderRabbitmqService implements OnModuleInit, OnModuleDestroy {
             channel.nack(msg, false, false);
           }
         } catch (err) {
-          this.logger.error(
-            `Unhandled error processing simulation result, routing to DLQ: ${(err as Error).message}`,
-          );
+          this.logger.error(`Unhandled error processing simulation result, routing to DLQ: ${(err as Error).message}`);
           channel.nack(msg, false, false);
         }
       },

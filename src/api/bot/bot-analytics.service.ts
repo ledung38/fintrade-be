@@ -49,9 +49,7 @@ export interface EquityMetricsDto {
  * Time-Weighted Return (TWR%) loại bỏ hoàn toàn sai lệch khi User nạp/rút tiền (Faucet/Deposit/Withdraw) giữa kỳ.
  * Formula: TWR = prod(1 + (E_t - E_{t-1} - CF_t) / E_{t-1}) - 1
  */
-export function computeTimeWeightedReturnPct(
-  series: Array<{ equityUsdt: string; netDepositsUsdt: string }>,
-): string {
+export function computeTimeWeightedReturnPct(series: Array<{ equityUsdt: string; netDepositsUsdt: string }>): string {
   if (series.length < 2) {
     return '0.000000';
   }

@@ -1,3 +1,4 @@
+import { EventEmitter } from 'events';
 import { BinanceIngestionService } from './binance-ingestion.service';
 
 describe('BinanceIngestionService (@trade & @kline_<interval> Combined Stream)', () => {
@@ -165,5 +166,19 @@ describe('BinanceIngestionService (@trade & @kline_<interval> Combined Stream)',
     const status = service.getStatus();
     expect(status.totalClosedKlinesReceived).toBe(1);
     expect(status.lastKlineLatencyMs).toBeGreaterThanOrEqual(400);
+  });
+
+  it('should not throw unhandled error event when disconnecting a CONNECTING WebSocket', () => {
+    const fakeWs = new EventEmitter() as EventEmitter & { terminate: jest.Mock };
+    fakeWs.terminate = jest.fn(() => {
+      // Simulate ws library emitting error when terminate() is called before handshake finishes
+      fakeWs.emit('error', new Error('WebSocket was closed before the connection was established'));
+    });
+
+    (service as any).ws = fakeWs;
+
+    expect(() => (service as any).disconnect()).not.toThrow();
+    expect(fakeWs.terminate).toHaveBeenCalledTimes(1);
+    expect((service as any).ws).toBeNull();
   });
 });
