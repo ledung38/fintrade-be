@@ -16,6 +16,15 @@ export class BinanceIngestionService implements OnModuleInit, OnModuleDestroy {
   private reconnectAttempts = 0;
   private hasConnectedOnce = false;
   private reconnectTimer: NodeJS.Timeout | null = null;
+  private watchdogTimer: NodeJS.Timeout | null = null;
+  private lastMessageAt: number | null = null;
+  private connectStartedAt: number | null = null;
+  private staleReconnectCount = 0;
+
+  private readonly WATCHDOG_INTERVAL_MS = 15_000;
+  private readonly PING_IDLE_THRESHOLD_MS = 20_000;
+  private readonly STALE_TIMEOUT_MS = 45_000;
+  private readonly CONNECT_TIMEOUT_MS = 30_000;
 
   // Metrics giám sát pipeline & đo độ trễ thực tế (receivedAt - k.T)
   private ticksReceived = 0;
@@ -40,12 +49,18 @@ export class BinanceIngestionService implements OnModuleInit, OnModuleDestroy {
 
   onModuleInit() {
     this.connect();
+    this.startWatchdog();
   }
 
   onModuleDestroy() {
     this.isDestroyed = true;
     if (this.reconnectTimer) {
       clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+    if (this.watchdogTimer) {
+      clearInterval(this.watchdogTimer);
+      this.watchdogTimer = null;
     }
     this.disconnect();
   }
@@ -162,6 +177,7 @@ export class BinanceIngestionService implements OnModuleInit, OnModuleDestroy {
 
     const isReconnect = this.hasConnectedOnce || this.reconnectAttempts > 0;
     this.connectionStatus = isReconnect ? 'RECONNECTING' : 'CONNECTING';
+    this.connectStartedAt = Date.now();
 
     const streams = this.buildSubscribedStreams();
     this.activeStreamsSignature = streams.join('/');
@@ -172,13 +188,16 @@ export class BinanceIngestionService implements OnModuleInit, OnModuleDestroy {
     );
 
     try {
-      this.ws = new WebSocket(url);
+      const socket = new WebSocket(url);
+      this.ws = socket;
 
-      this.ws.on('open', () => {
+      socket.on('open', () => {
+        if (this.ws !== socket) return;
         const shouldBackfillGap = this.hasConnectedOnce;
         this.hasConnectedOnce = true;
         this.connectionStatus = 'CONNECTED';
         this.reconnectAttempts = 0;
+        this.lastMessageAt = Date.now();
         this.logger.log(
           `Binance WebSocket Connected! Subscribed to [${ENV.BINANCE.SYMBOLS.join(', ')}] × [${this.klineBackfill.getConfiguredIntervals().join(', ')}]`,
         );
@@ -191,15 +210,20 @@ export class BinanceIngestionService implements OnModuleInit, OnModuleDestroy {
         }
       });
 
-      this.ws.on('message', (rawData: RawData) => {
+      socket.on('message', (rawData: RawData) => {
+        if (this.ws !== socket) return;
+        this.lastMessageAt = Date.now();
         this.handleMessage(rawData);
       });
 
-      this.ws.on('error', (error) => {
+      socket.on('error', (error) => {
+        if (this.ws !== socket) return;
         this.logger.warn(`Binance WebSocket error: ${error.message}`);
       });
 
-      this.ws.on('close', (code, reason) => {
+      socket.on('close', (code, reason) => {
+        if (this.ws !== socket) return;
+        this.ws = null;
         this.connectionStatus = 'DISCONNECTED';
         this.logger.warn(
           `Binance WebSocket closed (code: ${code}, reason: ${reason.toString() || 'none'}). Reconnecting...`,
@@ -207,8 +231,15 @@ export class BinanceIngestionService implements OnModuleInit, OnModuleDestroy {
         this.scheduleReconnect();
       });
 
-      this.ws.on('ping', () => {
-        this.ws?.pong();
+      socket.on('ping', () => {
+        if (this.ws !== socket) return;
+        this.lastMessageAt = Date.now();
+        socket.pong();
+      });
+
+      socket.on('pong', () => {
+        if (this.ws !== socket) return;
+        this.lastMessageAt = Date.now();
       });
     } catch (err) {
       this.logger.error('Error instantiating Binance WebSocket:', err);
@@ -387,12 +418,67 @@ export class BinanceIngestionService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
+   * Watchdog phát hiện half-open / zombie WebSocket (NAT/ISP/Binance ngắt kết nối ngầm không bắn event close).
+   * - Nếu idle >= 20s: chủ động gửi WS ping để thăm dò.
+   * - Nếu idle >= 45s (hoặc handshake treo >= 30s): cưỡng chế terminate() và reconnect + backfill gap.
+   */
+  private startWatchdog() {
+    if (this.watchdogTimer) {
+      clearInterval(this.watchdogTimer);
+    }
+    this.watchdogTimer = setInterval(() => {
+      this.checkConnectionHealth();
+    }, this.WATCHDOG_INTERVAL_MS);
+    this.watchdogTimer.unref?.();
+  }
+
+  checkConnectionHealth(now = Date.now()) {
+    if (this.isDestroyed || !this.ws) return;
+
+    if (this.connectionStatus === 'CONNECTED') {
+      const idleMs = now - (this.lastMessageAt ?? this.connectStartedAt ?? now);
+      if (idleMs >= this.STALE_TIMEOUT_MS) {
+        this.staleReconnectCount += 1;
+        this.logger.warn(
+          `Binance WebSocket stale for ${Math.round(idleMs / 1000)}s (no messages/pongs). Forcing reconnect (#${this.staleReconnectCount})...`,
+        );
+        this.connectionStatus = 'DISCONNECTED';
+        this.disconnect();
+        this.scheduleReconnect();
+        return;
+      }
+      if (idleMs >= this.PING_IDLE_THRESHOLD_MS) {
+        try {
+          this.ws.ping();
+        } catch (err) {
+          this.logger.warn(`Binance WebSocket ping failed: ${(err as Error).message}`);
+        }
+      }
+      return;
+    }
+
+    if (this.connectionStatus === 'CONNECTING' || this.connectionStatus === 'RECONNECTING') {
+      const connectingMs = now - (this.connectStartedAt ?? now);
+      if (connectingMs >= this.CONNECT_TIMEOUT_MS) {
+        this.staleReconnectCount += 1;
+        this.logger.warn(
+          `Binance WebSocket handshake timed out after ${Math.round(connectingMs / 1000)}s. Forcing reconnect (#${this.staleReconnectCount})...`,
+        );
+        this.connectionStatus = 'DISCONNECTED';
+        this.disconnect();
+        this.scheduleReconnect();
+      }
+    }
+  }
+
+  /**
    * Lấy trạng thái hoạt động & thống kê độ trễ kline của Ingestion Service
    */
   getStatus() {
     return {
       status: this.connectionStatus,
       reconnectAttempts: this.reconnectAttempts,
+      staleReconnectCount: this.staleReconnectCount,
       totalTicksReceived: this.ticksReceived,
       totalMiniTickerBatchesReceived: this.miniTickerBatchesReceived,
       totalKlinesReceived: this.klinesReceived,
@@ -402,6 +488,7 @@ export class BinanceIngestionService implements OnModuleInit, OnModuleDestroy {
         this.closedKlinesReceived > 0 ? Math.round(this.totalKlineLatencyMs / this.closedKlinesReceived) : null,
       lastTickTimestamp: this.lastTickTimestamp,
       lastTickTime: this.lastTickTimestamp ? new Date(this.lastTickTimestamp).toISOString() : null,
+      lastMessageTime: this.lastMessageAt ? new Date(this.lastMessageAt).toISOString() : null,
       subscribedSymbols: ENV.BINANCE.SYMBOLS,
       subscribedIntervals: this.klineBackfill.getConfiguredIntervals(),
       demandKlineTargetsCount: this.demandKlineTargets.size,

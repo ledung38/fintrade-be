@@ -181,4 +181,58 @@ describe('BinanceIngestionService (@trade & @kline_<interval> Combined Stream)',
     expect(fakeWs.terminate).toHaveBeenCalledTimes(1);
     expect((service as any).ws).toBeNull();
   });
+
+  it('should force reconnect when CONNECTED WebSocket goes stale (half-open TCP)', () => {
+    const fakeWs = new EventEmitter() as EventEmitter & { terminate: jest.Mock; ping: jest.Mock };
+    fakeWs.terminate = jest.fn();
+    fakeWs.ping = jest.fn();
+
+    const now = 1_800_000_000_000;
+    (service as any).ws = fakeWs;
+    (service as any).connectionStatus = 'CONNECTED';
+    (service as any).lastMessageAt = now - 50_000;
+    const scheduleSpy = jest.spyOn(service as any, 'scheduleReconnect').mockImplementation(() => undefined);
+
+    service.checkConnectionHealth(now);
+
+    expect(fakeWs.terminate).toHaveBeenCalledTimes(1);
+    expect(scheduleSpy).toHaveBeenCalledTimes(1);
+    expect(service.getStatus().staleReconnectCount).toBe(1);
+    expect(service.getStatus().status).toBe('DISCONNECTED');
+  });
+
+  it('should send ping when CONNECTED WebSocket is idle between 20s and 45s without reconnecting', () => {
+    const fakeWs = new EventEmitter() as EventEmitter & { terminate: jest.Mock; ping: jest.Mock };
+    fakeWs.terminate = jest.fn();
+    fakeWs.ping = jest.fn();
+
+    const now = 1_800_000_000_000;
+    (service as any).ws = fakeWs;
+    (service as any).connectionStatus = 'CONNECTED';
+    (service as any).lastMessageAt = now - 25_000;
+    const scheduleSpy = jest.spyOn(service as any, 'scheduleReconnect').mockImplementation(() => undefined);
+
+    service.checkConnectionHealth(now);
+
+    expect(fakeWs.ping).toHaveBeenCalledTimes(1);
+    expect(fakeWs.terminate).not.toHaveBeenCalled();
+    expect(scheduleSpy).not.toHaveBeenCalled();
+  });
+
+  it('should force reconnect when WebSocket handshake hangs for >= 30s', () => {
+    const fakeWs = new EventEmitter() as EventEmitter & { terminate: jest.Mock };
+    fakeWs.terminate = jest.fn();
+
+    const now = 1_800_000_000_000;
+    (service as any).ws = fakeWs;
+    (service as any).connectionStatus = 'CONNECTING';
+    (service as any).connectStartedAt = now - 35_000;
+    const scheduleSpy = jest.spyOn(service as any, 'scheduleReconnect').mockImplementation(() => undefined);
+
+    service.checkConnectionHealth(now);
+
+    expect(fakeWs.terminate).toHaveBeenCalledTimes(1);
+    expect(scheduleSpy).toHaveBeenCalledTimes(1);
+    expect(service.getStatus().staleReconnectCount).toBe(1);
+  });
 });
