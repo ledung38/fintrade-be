@@ -32,6 +32,8 @@ RUN apt-get update \
 COPY --from=prod-deps --chown=node:node /usr/src/app/node_modules ./node_modules
 COPY --from=builder --chown=node:node /usr/src/app/dist ./dist
 COPY --chown=node:node package.json ./
+COPY --chown=node:node quant-worker/strategies_config.json ./quant-worker/strategies_config.json
+COPY --chown=node:node quant-worker/bundled_alphas ./quant-worker/bundled_alphas
 
 RUN mkdir -p /usr/src/app/logs && chown -R node:node /usr/src/app/logs
 

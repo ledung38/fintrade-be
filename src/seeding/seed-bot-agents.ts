@@ -18,6 +18,7 @@ import { BotAgent, BotAgentConfigJson, BotAgentSourceFile } from 'src/entities/b
 async function seedBotAgents() {
   const bqsimPath = process.env.BQSIM_PATH || 'D:/WORKSPACE/research/BQSim';
   const cfgPath = path.resolve(process.cwd(), 'quant-worker/strategies_config.json');
+  const bundledDir = path.resolve(process.cwd(), 'quant-worker/bundled_alphas');
 
   if (!fs.existsSync(cfgPath)) {
     throw new Error(`strategies_config.json not found at ${cfgPath}`);
@@ -55,13 +56,15 @@ async function seedBotAgents() {
         missingFile = true;
         break;
       }
-      const absPy = path.isAbsolute(proc) ? proc : path.resolve(bqsimPath, proc);
+      const filename = path.basename(proc);
+      const bundledPy = path.join(bundledDir, filename);
+      const bqsimPy = path.isAbsolute(proc) ? proc : path.resolve(bqsimPath, proc);
+      const absPy = fs.existsSync(bundledPy) ? bundledPy : bqsimPy;
       if (!fs.existsSync(absPy)) {
-        console.warn(`[Skip] Missing source file for ${code}: ${absPy}`);
+        console.warn(`[Skip] Missing source file for ${code}: ${bundledPy} (and ${bqsimPy})`);
         missingFile = true;
         break;
       }
-      const filename = path.basename(absPy);
       if (!seenFiles.has(filename)) {
         const content = fs.readFileSync(absPy, 'utf-8');
         sourceFiles.push({

@@ -8,7 +8,10 @@ logs
 .env
 .env.*
 !.env.example
-quant-worker
+quant-worker/*
+!quant-worker/strategies_config.json
+!quant-worker/bundled_alphas
+!quant-worker/bundled_alphas/**
 deploy
 docs
 test
