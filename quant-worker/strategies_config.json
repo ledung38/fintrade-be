@@ -190,15 +190,7 @@
         {
           "id": "alpha_ai_1d_20261218_27",
           "processor": "research_factory/pool/1d/alphas/alpha_ai_1d_20261218_27.py",
-          "weight": 0.1346,
-          "params": {
-            "delay": "1"
-          }
-        },
-        {
-          "id": "alpha_ai_1d_20261218_28",
-          "processor": "research_factory/pool/1d/alphas/alpha_ai_1d_20261218_28.py",
-          "weight": 0.1384,
+          "weight": 0.2037,
           "params": {
             "delay": "1"
           }
@@ -206,15 +198,7 @@
         {
           "id": "alpha_ai_1d_20261218_39",
           "processor": "research_factory/pool/1d/alphas/alpha_ai_1d_20261218_39.py",
-          "weight": 0.1583,
-          "params": {
-            "delay": "1"
-          }
-        },
-        {
-          "id": "alpha_ai_1d_20261218_43",
-          "processor": "research_factory/pool/1d/alphas/alpha_ai_1d_20261218_43.py",
-          "weight": 0.2009,
+          "weight": 0.2396,
           "params": {
             "delay": "1"
           }
@@ -222,7 +206,7 @@
         {
           "id": "alpha_ai_20261212_168",
           "processor": "research_factory/pool/1d/alphas/alpha_ai_20261212_168.py",
-          "weight": 0.1989,
+          "weight": 0.3011,
           "params": {
             "delay": "1"
           }
@@ -230,7 +214,7 @@
         {
           "id": "alpha_ai_20261212_25",
           "processor": "research_factory/pool/1d/alphas/alpha_ai_20261212_25.py",
-          "weight": 0.1689,
+          "weight": 0.2556,
           "params": {
             "delay": "1"
           }
@@ -260,7 +244,7 @@
     },
     {
       "strategyCode": "alpha_ai_1d_20261218_28",
-      "enabled": true,
+      "enabled": false,
       "mode": "SPOT_LONG_ONLY",
       "universe": "TOP10",
       "interval": "1d",
@@ -302,7 +286,7 @@
     },
     {
       "strategyCode": "alpha_ai_1d_20261218_43",
-      "enabled": true,
+      "enabled": false,
       "mode": "SPOT_LONG_ONLY",
       "universe": "TOP30",
       "interval": "1d",
@@ -365,7 +349,7 @@
     },
     {
       "strategyCode": "pool_1h_combo_invvol",
-      "enabled": true,
+      "enabled": false,
       "mode": "SPOT_LONG_ONLY",
       "universe": "TOP20",
       "interval": "1h",
@@ -394,7 +378,7 @@
     },
     {
       "strategyCode": "alpha_ai_1h_20261219_13",
-      "enabled": true,
+      "enabled": false,
       "mode": "SPOT_LONG_ONLY",
       "universe": "TOP20",
       "interval": "1h",
@@ -415,7 +399,7 @@
     },
     {
       "strategyCode": "alpha_ai_1h_20261219_19",
-      "enabled": true,
+      "enabled": false,
       "mode": "SPOT_LONG_ONLY",
       "universe": "TOP20",
       "interval": "1h",
