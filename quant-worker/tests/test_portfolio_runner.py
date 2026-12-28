@@ -212,18 +212,15 @@ class TestPortfolioComboEngineAndAdapter(unittest.TestCase):
         specs = load_portfolio_strategies(cfg_path)
         by_code = {s.strategy_code: s for s in specs}
 
-        # All 10 research-validated BQSim strategies (2 combos + 8 pool alphas) enabled; all smoke/demo disabled
+        # All 7 Holdout-verified BQSim strategies (3 combos + 4 Spot 1d alphas) enabled; all smoke/demo disabled
         expected_enabled = {
             "pool_1d_combo_invvol",
             "alpha_ai_1d_20261218_27",
-            "alpha_ai_1d_20261218_28",
             "alpha_ai_1d_20261218_39",
-            "alpha_ai_1d_20261218_43",
             "alpha_ai_20261212_168",
             "alpha_ai_20261212_25",
-            "pool_1h_combo_invvol",
-            "alpha_ai_1h_20261219_13",
-            "alpha_ai_1h_20261219_19",
+            "pool_futures_1d_top50_combo",
+            "pool_futures_1d_top30_combo",
         }
         self.assertEqual(set(by_code.keys()), expected_enabled)
         for code in by_code:
@@ -234,31 +231,39 @@ class TestPortfolioComboEngineAndAdapter(unittest.TestCase):
         self.assertEqual(spec_1d.universe, "TOP30")
         self.assertEqual(spec_1d.interval, "1d")
         self.assertTrue(spec_1d.requires_derivatives)
-        self.assertEqual(len(spec_1d.components), 6)
+        self.assertEqual(len(spec_1d.components), 4)
         self.assertAlmostEqual(sum(c.weight for c in spec_1d.components), 1.0, places=4)
 
-        spec_1h = by_code["pool_1h_combo_invvol"]
-        self.assertEqual(spec_1h.mode, "SPOT_LONG_ONLY")
-        self.assertEqual(spec_1h.universe, "TOP20")
-        self.assertEqual(spec_1h.interval, "1h")
-        self.assertTrue(spec_1h.requires_derivatives)
-        self.assertEqual(len(spec_1h.components), 2)
-        self.assertAlmostEqual(sum(c.weight for c in spec_1h.components), 1.0, places=4)
+        spec_fut50 = by_code["pool_futures_1d_top50_combo"]
+        self.assertEqual(spec_fut50.mode, "FUTURES_LONG_SHORT")
+        self.assertEqual(spec_fut50.universe, "TOP50")
+        self.assertEqual(spec_fut50.interval, "1d")
+        self.assertTrue(spec_fut50.requires_derivatives)
+        self.assertEqual(len(spec_fut50.components), 4)
+        self.assertAlmostEqual(sum(c.weight for c in spec_fut50.components), 1.0, places=4)
+
+        spec_fut30 = by_code["pool_futures_1d_top30_combo"]
+        self.assertEqual(spec_fut30.mode, "FUTURES_LONG_SHORT")
+        self.assertEqual(spec_fut30.universe, "TOP30")
+        self.assertEqual(spec_fut30.interval, "1d")
+        self.assertTrue(spec_fut30.requires_derivatives)
+        self.assertEqual(len(spec_fut30.components), 1)
+        self.assertAlmostEqual(sum(c.weight for c in spec_fut30.components), 1.0, places=4)
 
         payload = build_rebalance_payload(
-            strategy_code=spec_1h.strategy_code,
-            mode=spec_1h.mode,
-            universe=spec_1h.universe,
-            interval=spec_1h.interval,
+            strategy_code=spec_fut50.strategy_code,
+            mode=spec_fut50.mode,
+            universe=spec_fut50.universe,
+            interval=spec_fut50.interval,
             candle_open_time=1767657600000,
-            candle_close_time=1767661199999,
-            allocations=[{"symbol": "BTCUSDT", "weight": "0.40000000", "refPrice": "90000"}],
-            generated_at_ms=1767661201500,
+            candle_close_time=1767743999999,
+            allocations=[{"symbol": "BTCUSDT", "weight": "0.15000000", "refPrice": "90000"}],
+            generated_at_ms=1767744001500,
         )
-        self.assertEqual(payload["rebalanceId"], "pool_1h_combo_invvol:TOP20:1h:1767657600000")
-        self.assertEqual(payload["mode"], "SPOT_LONG_ONLY")
-        self.assertEqual(payload["universe"], "TOP20")
-        self.assertEqual(payload["interval"], "1h")
+        self.assertEqual(payload["rebalanceId"], "pool_futures_1d_top50_combo:TOP50:1d:1767657600000")
+        self.assertEqual(payload["mode"], "FUTURES_LONG_SHORT")
+        self.assertEqual(payload["universe"], "TOP50")
+        self.assertEqual(payload["interval"], "1d")
 
     def test_production_pool_combos_execute_cleanly_against_real_bqsim_alphas(self):
         bqsim_repo = r"D:\WORKSPACE\research\BQSim"
@@ -281,7 +286,7 @@ class TestPortfolioComboEngineAndAdapter(unittest.TestCase):
 
         for code, interval, step_ms in [
             ("pool_1d_combo_invvol", "1d", 86_400_000),
-            ("pool_1h_combo_invvol", "1h", 3_600_000),
+            ("pool_futures_1d_top50_combo", "1d", 86_400_000),
         ]:
             spec = specs[code]
             buf = CandleBuffer(max_size=400)

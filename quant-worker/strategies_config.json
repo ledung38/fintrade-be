@@ -31,7 +31,7 @@
     },
     {
       "strategyCode": "smoke_test_long_short_5m",
-      "enabled": true,
+      "enabled": false,
       "mode": "FUTURES_LONG_SHORT",
       "universe": "TOP10",
       "interval": "5m",
