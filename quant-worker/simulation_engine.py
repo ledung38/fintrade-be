@@ -171,8 +171,17 @@ def run_simulation_gate(
         # Clip extreme bad tick anomalies defensively
         next_ret = np.clip(next_ret, -0.95, 5.0)
         gross_pnl = float(np.dot(w, next_ret))
-        fee_cost = tv * th.fee_rate
-        net_ret = max(gross_pnl - fee_cost, -0.99)
+        eff_fee_rate = 0.0005 if mode == "FUTURES_LONG_SHORT" else th.fee_rate
+        fee_cost = tv * eff_fee_rate
+        funding_pnl = 0.0
+        if mode == "FUTURES_LONG_SHORT":
+            fr_mat = global_data.get("funding_rate")
+            if fr_mat is not None and di + 1 < len(fr_mat):
+                fr_row = np.nan_to_num(fr_mat[di + 1], nan=0.0, posinf=0.0, neginf=0.0)
+                fr_row = np.clip(fr_row, -0.05, 0.05)
+                bars_per_day = float(global_data.get("bars_per_day", 1) or 1)
+                funding_pnl = float(-np.dot(w, fr_row) * (3.0 / max(bars_per_day, 1.0)))
+        net_ret = max(gross_pnl - fee_cost + funding_pnl, -0.99)
 
         nav *= 1.0 + net_ret
         if nav > peak_nav:

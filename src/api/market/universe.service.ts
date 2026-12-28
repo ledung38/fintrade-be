@@ -106,6 +106,7 @@ export class UniverseService implements OnModuleInit {
 
   // RAM cache cho snapshot mới nhất: key = `${marketMode}:${universeName}`
   private readonly latestSnapshots = new Map<string, UniverseSnapshot>();
+  private readonly futuresTradableSymbols = new Set<string>();
   private isRefreshing = false;
   private lastExchangeSyncAt: string | null = null;
   private lastUniverseSyncAt: string | null = null;
@@ -137,23 +138,73 @@ export class UniverseService implements OnModuleInit {
    */
   async bootstrap(): Promise<void> {
     await this.loadLatestSnapshotsFromDb(MarketModeEnum.SPOT);
+    await this.loadLatestSnapshotsFromDb(MarketModeEnum.FUTURES);
     await this.syncExchangeSymbols();
+    await this.syncFuturesExchangeSymbols();
 
     const today = this.getUtcDateString();
     const top30 = this.latestSnapshots.get(`${MarketModeEnum.SPOT}:TOP30`);
     if (!top30 || top30.snapshotDate !== today) {
       await this.refreshDailyUniverses(today, MarketModeEnum.SPOT);
     }
+    const futTop30 = this.latestSnapshots.get(`${MarketModeEnum.FUTURES}:TOP30`);
+    if (!futTop30 || futTop30.snapshotDate !== today) {
+      await this.refreshDailyUniverses(today, MarketModeEnum.FUTURES);
+    }
   }
 
   /**
-   * Cron chạy hằng ngày lúc 00:00:05 UTC để chốt rổ ALL, TOP10..TOP100 mới.
+   * Cron chạy hằng ngày lúc 00:00:05 UTC để chốt rổ ALL, TOP10..TOP100 mới (cả SPOT và FUTURES).
    */
   @Cron('5 0 0 * * *', { timeZone: 'UTC' })
   async handleDailyUniverseCron(): Promise<void> {
-    this.logger.log('Running daily 00:00:05 UTC UniverseSnapshot refresh...');
+    this.logger.log('Running daily 00:00:05 UTC UniverseSnapshot refresh (SPOT + FUTURES)...');
     await this.syncExchangeSymbols();
-    await this.refreshDailyUniverses(this.getUtcDateString(), MarketModeEnum.SPOT);
+    await this.syncFuturesExchangeSymbols();
+    const today = this.getUtcDateString();
+    await this.refreshDailyUniverses(today, MarketModeEnum.SPOT);
+    await this.refreshDailyUniverses(today, MarketModeEnum.FUTURES);
+  }
+
+  /**
+   * Đồng bộ danh sách hợp đồng USDT-M Perpetual đang giao dịch từ Binance Futures /fapi/v1/exchangeInfo
+   */
+  async syncFuturesExchangeSymbols(): Promise<string[]> {
+    try {
+      if (!this.binanceRest.fetchFuturesExchangeInfo) {
+        return Array.from(this.futuresTradableSymbols);
+      }
+      const rawSymbols = await this.binanceRest.fetchFuturesExchangeInfo();
+      const valid: string[] = [];
+      for (const item of rawSymbols) {
+        if (
+          item.status === 'TRADING' &&
+          item.quoteAsset === 'USDT' &&
+          (!item.contractType || item.contractType === 'PERPETUAL') &&
+          isValidSpotUsdtSymbol(item.symbol, true)
+        ) {
+          valid.push(item.symbol.toUpperCase());
+        }
+      }
+      if (valid.length > 0) {
+        this.futuresTradableSymbols.clear();
+        for (const sym of valid) {
+          this.futuresTradableSymbols.add(sym);
+        }
+        this.logger.log(`Synced ${valid.length} valid USDT-M Perpetual Futures symbols from /fapi/v1/exchangeInfo.`);
+      }
+      return valid;
+    } catch (err) {
+      this.logger.warn(
+        `Failed to sync Binance Futures /fapi/v1/exchangeInfo, keeping current registry: ${(err as Error).message}`,
+      );
+      return Array.from(this.futuresTradableSymbols);
+    }
+  }
+
+  isFuturesTradable(symbol: string): boolean {
+    if (this.futuresTradableSymbols.size === 0) return true;
+    return this.futuresTradableSymbols.has(symbol.toUpperCase());
   }
 
   /**
@@ -267,9 +318,14 @@ export class UniverseService implements OnModuleInit {
 
       // Tiền lọc ứng viên theo 24h quoteVolume để chỉ gọi klines 1d cho nhóm thanh khoản cao
       const candidates = tickers
-        .filter(
-          (t) => isValidSpotUsdtSymbol(t.symbol, true) && (validSet.size <= 3 || validSet.has(t.symbol.toUpperCase())),
-        )
+        .filter((t) => {
+          const upper = t.symbol.toUpperCase();
+          if (!isValidSpotUsdtSymbol(upper, true)) return false;
+          if (marketMode === MarketModeEnum.FUTURES && this.futuresTradableSymbols.size > 0) {
+            return this.futuresTradableSymbols.has(upper);
+          }
+          return validSet.size <= 3 || validSet.has(upper);
+        })
         .map((t) => ({
           symbol: t.symbol.toUpperCase(),
           vol24hBN: new BigNumber(t.quoteVolume || '0'),

@@ -1,10 +1,11 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import BigNumber from 'bignumber.js';
 import { ExchangeEnvironmentEnum, ExecutionModeEnum } from 'src/constant/trading.enum';
 import { CreateExchangeCredentialDto, UpdateCredentialRiskDto } from 'src/dto/execution-dto/exchange-credential.dto';
 import { ExchangeCredential } from 'src/entities/exchange-credential.entity';
 import { Repository } from 'typeorm';
+import { BinanceFuturesExecutionAdapter, BinanceFuturesPositionItem } from './binance-futures.adapter';
 import { BinanceLiveExecutionAdapter } from './binance-live.adapter';
 import { CredentialCryptoService } from './credential-crypto.service';
 import {
@@ -44,6 +45,7 @@ export class ExchangeCredentialService {
     private readonly credentialRepo: Repository<ExchangeCredential>,
     private readonly cryptoService: CredentialCryptoService,
     private readonly binanceLiveAdapter: BinanceLiveExecutionAdapter,
+    @Optional() private readonly binanceFuturesAdapter?: BinanceFuturesExecutionAdapter,
   ) {}
 
   /**
@@ -276,5 +278,40 @@ export class ExchangeCredentialService {
     this.inFlightBalanceFetches.set(credentialId, fetchPromise);
     const fresh = await fetchPromise;
     return { ...fresh, cached: false };
+  }
+
+  /**
+   * Lấy số dư & vị thế USDT-M Futures thật từ Binance (/fapi/v2/balance & /fapi/v2/positionRisk)
+   */
+  async getLiveFuturesAccount(
+    userId: number,
+    credentialId: number,
+  ): Promise<{
+    credentialId: number;
+    environment: ExchangeEnvironmentEnum;
+    balances: BinanceLiveBalanceItem[];
+    positions: BinanceFuturesPositionItem[];
+    fetchedAt: string;
+  }> {
+    if (!this.binanceFuturesAdapter) {
+      throw new BadRequestException('Binance Futures Adapter chưa được kích hoạt');
+    }
+    const decrypted = await this.getDecryptedCredential(userId, credentialId);
+    try {
+      const [balances, positions] = await Promise.all([
+        this.binanceFuturesAdapter.fetchFuturesBalances(decrypted),
+        this.binanceFuturesAdapter.fetchFuturesPositions(decrypted),
+      ]);
+      return {
+        credentialId,
+        environment: decrypted.environment,
+        balances,
+        positions,
+        fetchedAt: new Date().toISOString(),
+      };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Không thể đọc tài khoản Futures từ Binance';
+      throw new BadRequestException(`Đọc tài khoản Binance Futures (${decrypted.environment}) thất bại: ${msg}`);
+    }
   }
 }

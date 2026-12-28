@@ -1,7 +1,7 @@
 import { AdminAction } from 'src/api/admin/admin-permission.interface';
 import { RoleAction } from 'src/api/role/role-permission.interface';
 import { UploadAction } from 'src/api/upload/upload-permission.interface';
-import { connectSource } from 'src/config/database.config';
+import { connectSource, dataSource } from 'src/config/database.config';
 import { RoleCode } from 'src/constant/role';
 import { Admin } from 'src/entities/admin.entity';
 import { Permission } from 'src/entities/permission.entity';
@@ -72,6 +72,11 @@ const defaultSeeding = async () => {
     await seedingEntity(Permission, PermissionData, 'code');
     await seedingEntity(Role, RoleData, 'code');
     await seedingEntity(Admin, AdminData, 'username');
+
+    // Sync PostgreSQL serial sequence for admin.id after explicit id=1 seeding
+    await dataSource.query(
+      `SELECT setval(pg_get_serial_sequence('admin', 'id'), COALESCE((SELECT MAX(id) FROM admin), 1), true);`,
+    );
 
     await seedingRolePermission(PermissionAdminRoleCode, RoleCode.ADMIN_SYSTEM);
     await seedingRolePermission(PermissionManagerRoleCode, RoleCode.MANAGER);

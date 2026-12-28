@@ -17,7 +17,8 @@ import {
 } from './bot-analytics.service';
 import { TargetPortfolioAllocation, TargetPortfolioPayload } from './bot.interface';
 
-const MODEL_FEE_RATE = new BigNumber('0.001'); // 0.1% chuẩn mỗi chiều khớp
+const MODEL_FEE_RATE = new BigNumber('0.001'); // 0.1% chuẩn mỗi chiều khớp Spot
+const MODEL_FUTURES_FEE_RATE = new BigNumber('0.0005'); // 0.05% taker Futures
 const INITIAL_MODEL_NAV = new BigNumber('100.00000000');
 
 export interface ModelRebalanceOutcome {
@@ -39,7 +40,18 @@ export function applyModelRebalance(
   allocations: TargetPortfolioAllocation[],
   priceLookup: (symbol: string) => string | null,
   rebalanceId: string,
+  mode: 'SPOT_LONG_ONLY' | 'FUTURES_LONG_SHORT' = 'SPOT_LONG_ONLY',
 ): ModelRebalanceOutcome {
+  if (mode === 'FUTURES_LONG_SHORT') {
+    return applyFuturesModelRebalance(
+      currentPositions,
+      currentPeakNavStr,
+      currentMaxDdPctStr,
+      allocations,
+      priceLookup,
+      rebalanceId,
+    );
+  }
   let cashBN = new BigNumber(currentPositions?.cashUsdt ?? '100.00000000');
   if (!cashBN.isFinite() || cashBN.isLessThan(0)) {
     cashBN = new BigNumber(0);
@@ -186,6 +198,122 @@ export function applyModelRebalance(
   };
 }
 
+/**
+ * Mô phỏng Virtual Model Portfolio (NAV=100) cho FUTURES_LONG_SHORT (signed holdings, 0.05% fee).
+ */
+function applyFuturesModelRebalance(
+  currentPositions: BotAgentModelPositions | null | undefined,
+  currentPeakNavStr: string,
+  currentMaxDdPctStr: string,
+  allocations: TargetPortfolioAllocation[],
+  priceLookup: (symbol: string) => string | null,
+  rebalanceId: string,
+): ModelRebalanceOutcome {
+  let cashBN = new BigNumber(currentPositions?.cashUsdt ?? '100.00000000');
+  let totalFeesBN = new BigNumber(currentPositions?.totalFeesUsdt ?? '0');
+
+  const holdings = new Map<string, { quantity: BigNumber; avgPrice: BigNumber }>();
+  for (const [sym, h] of Object.entries(currentPositions?.holdings || {})) {
+    const qty = new BigNumber(h.quantity || '0');
+    const avg = new BigNumber(h.avgPrice || '0');
+    if (!qty.isZero()) {
+      holdings.set(sym.toUpperCase(), { quantity: qty, avgPrice: avg });
+    }
+  }
+
+  const allocMap = new Map<string, { weight: BigNumber; refPrice: BigNumber }>();
+  for (const a of allocations) {
+    const sym = a.symbol.trim().toUpperCase();
+    const w = new BigNumber(a.weight || '0');
+    const px = new BigNumber(a.refPrice || '0');
+    if (w.isFinite() && !w.isZero() && px.isFinite() && px.isGreaterThan(0)) {
+      allocMap.set(sym, { weight: w, refPrice: px });
+    }
+  }
+
+  const resolvePrice = (sym: string): BigNumber | null => {
+    const live = priceLookup(sym);
+    const liveBN = live ? new BigNumber(live) : null;
+    if (liveBN && liveBN.isFinite() && liveBN.isGreaterThan(0)) return liveBN;
+    const allocPx = allocMap.get(sym)?.refPrice;
+    if (allocPx && allocPx.isGreaterThan(0)) return allocPx;
+    const holdAvg = holdings.get(sym)?.avgPrice;
+    if (holdAvg && holdAvg.isGreaterThan(0)) return holdAvg;
+    return null;
+  };
+
+  // Mark-to-market toàn bộ Unrealized PnL của vị thế Futures vào cashBN rồi đặt lại theo target weights
+  let navBeforeBN = cashBN;
+  for (const [sym, h] of holdings.entries()) {
+    const px = resolvePrice(sym);
+    if (px) {
+      navBeforeBN = navBeforeBN.plus(px.minus(h.avgPrice).multipliedBy(h.quantity));
+    }
+  }
+  navBeforeBN = BigNumber.max(new BigNumber(0), navBeforeBN);
+
+  const allSymbols = new Set<string>([...holdings.keys(), ...allocMap.keys()]);
+  let realizedPnlTotal = new BigNumber(0);
+  const nextHoldings = new Map<string, { quantity: BigNumber; avgPrice: BigNumber }>();
+
+  for (const sym of allSymbols) {
+    const px = resolvePrice(sym);
+    if (!px) continue;
+    const cur = holdings.get(sym);
+    const curQty = cur ? cur.quantity : new BigNumber(0);
+    const targetWeight = allocMap.get(sym)?.weight || new BigNumber(0);
+    const targetQty = navBeforeBN.multipliedBy(targetWeight).dividedBy(px);
+    const deltaQty = targetQty.minus(curQty);
+    const tradeNotional = deltaQty.abs().multipliedBy(px);
+
+    if (cur && !curQty.isZero()) {
+      realizedPnlTotal = realizedPnlTotal.plus(px.minus(cur.avgPrice).multipliedBy(curQty));
+    }
+    if (tradeNotional.isGreaterThan('0.0001')) {
+      const fee = tradeNotional.multipliedBy(MODEL_FUTURES_FEE_RATE);
+      totalFeesBN = totalFeesBN.plus(fee);
+      realizedPnlTotal = realizedPnlTotal.minus(fee);
+    }
+    if (targetQty.abs().isGreaterThan('0.00000001')) {
+      nextHoldings.set(sym, { quantity: targetQty, avgPrice: px });
+    }
+  }
+
+  cashBN = BigNumber.max(new BigNumber(0), cashBN.plus(realizedPnlTotal));
+  const finalNavBN = cashBN;
+
+  const serializedHoldings: BotAgentModelPositions['holdings'] = {};
+  for (const [sym, h] of nextHoldings.entries()) {
+    serializedHoldings[sym] = {
+      quantity: h.quantity.toFixed(8),
+      avgPrice: h.avgPrice.toFixed(8),
+    };
+  }
+
+  const prevPeakBN = new BigNumber(currentPeakNavStr || '100');
+  const nextPeakBN = finalNavBN.isGreaterThan(prevPeakBN) ? finalNavBN : prevPeakBN;
+  const curDdPctBN = nextPeakBN.isGreaterThan(0)
+    ? nextPeakBN.minus(finalNavBN).dividedBy(nextPeakBN).multipliedBy(100)
+    : new BigNumber(0);
+  const prevMaxDdBN = new BigNumber(currentMaxDdPctStr || '0');
+  const nextMaxDdBN = curDdPctBN.isGreaterThan(prevMaxDdBN) ? curDdPctBN : prevMaxDdBN;
+  const roiPctBN = finalNavBN.minus(INITIAL_MODEL_NAV);
+
+  return {
+    nav: finalNavBN.toFixed(8),
+    roiPct: roiPctBN.toFixed(6),
+    peakNav: nextPeakBN.toFixed(8),
+    maxDrawdownPct: nextMaxDdBN.toFixed(6),
+    positions: {
+      cashUsdt: cashBN.toFixed(8),
+      holdings: serializedHoldings,
+      totalFeesUsdt: totalFeesBN.toFixed(8),
+      lastRebalanceId: rebalanceId,
+      updatedAt: new Date().toISOString(),
+    },
+  };
+}
+
 @Injectable()
 export class BotModelPortfolioService {
   private readonly logger = new Logger(BotModelPortfolioService.name);
@@ -221,8 +349,12 @@ export class BotModelPortfolioService {
       agent.livePeakNav,
       agent.liveMaxDrawdownPct,
       payload.allocations,
-      (sym) => this.candleAggregator.getLatestPrice(sym)?.price ?? null,
+      (sym) =>
+        (payload.mode === 'FUTURES_LONG_SHORT' ? this.candleAggregator.getFuturesMarkPrice?.(sym)?.markPrice : null) ??
+        this.candleAggregator.getLatestPrice(sym)?.price ??
+        null,
       payload.rebalanceId,
+      payload.mode,
     );
 
     await this.botAgentRepo.update(

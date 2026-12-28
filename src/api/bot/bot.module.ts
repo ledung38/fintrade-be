@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { AccountModule } from 'src/api/account/account.module';
 import { ExecutionModule } from 'src/api/execution/execution.module';
 import { MarketModule } from 'src/api/market/market.module';
 import { OrderModule } from 'src/api/order/order.module';
@@ -18,6 +19,7 @@ import { BotAnalyticsService } from './bot-analytics.service';
 import { BotModelPortfolioService } from './bot-model-portfolio.service';
 import { BotController } from './bot.controller';
 import { BotService } from './bot.service';
+import { FuturesPaperEngine } from './futures-paper.engine';
 import { PortfolioRebalancerService } from './portfolio-rebalancer.service';
 import { GridTradingWorker } from './workers/grid-trading.worker';
 
@@ -34,6 +36,7 @@ import { GridTradingWorker } from './workers/grid-trading.worker';
       Account,
       LedgerEntry,
     ]),
+    AccountModule,
     OrderModule,
     MarketModule,
     ExecutionModule,
@@ -44,6 +47,7 @@ import { GridTradingWorker } from './workers/grid-trading.worker';
     BotAgentService,
     BotModelPortfolioService,
     BotAnalyticsService,
+    FuturesPaperEngine,
     GridTradingWorker,
     PortfolioRebalancerService,
   ],
@@ -52,6 +56,7 @@ import { GridTradingWorker } from './workers/grid-trading.worker';
     BotAgentService,
     BotModelPortfolioService,
     BotAnalyticsService,
+    FuturesPaperEngine,
     GridTradingWorker,
     PortfolioRebalancerService,
   ],

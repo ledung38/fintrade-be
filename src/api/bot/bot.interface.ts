@@ -59,6 +59,7 @@ export interface BotRuntimeState {
   symbol: string;
   botType: BotTypeEnum;
   marketMode?: MarketModeEnum;
+  leverage?: number;
   executionMode?: ExecutionModeEnum;
   credentialId?: number | null;
   isActive: boolean;
