@@ -62,8 +62,12 @@ export const ENV = {
   },
   BINANCE: {
     WS_URL: process.env.BINANCE_WS_URL || 'wss://stream.binance.com:9443/ws',
+    FUTURES_WS_URL: process.env.BINANCE_FUTURES_WS_URL || 'wss://fstream.binance.com/ws',
     REST_URL: process.env.BINANCE_REST_URL || 'https://api.binance.com',
     TESTNET_REST_URL: process.env.BINANCE_TESTNET_REST_URL || 'https://testnet.binance.vision',
+    FUTURES_REST_URL: process.env.BINANCE_FUTURES_REST_URL || 'https://fapi.binance.com',
+    FUTURES_TESTNET_REST_URL: process.env.BINANCE_FUTURES_TESTNET_REST_URL || 'https://testnet.binancefuture.com',
+    MAX_FUTURES_LEVERAGE: Number(process.env.MAX_FUTURES_LEVERAGE) || 5,
     SYMBOLS: (process.env.BINANCE_SYMBOLS || 'btcusdt,ethusdt,solusdt')
       .split(',')
       .map((s) => s.trim())

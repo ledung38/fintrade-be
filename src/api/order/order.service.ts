@@ -13,11 +13,18 @@ import {
 import { Cron } from '@nestjs/schedule';
 import BigNumber from 'bignumber.js';
 import { AccountService } from 'src/api/account/account.service';
+import { BinanceFuturesExecutionAdapter } from 'src/api/execution/binance-futures.adapter';
 import { BinanceLiveExecutionAdapter } from 'src/api/execution/binance-live.adapter';
 import { ExchangeCredentialService } from 'src/api/execution/exchange-credential.service';
 import { ExecutionOrderResult } from 'src/api/execution/execution.interface';
 import { CandleAggregatorService } from 'src/api/market/candle-aggregator.service';
-import { ExecutionModeEnum, OrderSideEnum, OrderStatusEnum, OrderTypeEnum } from 'src/constant/trading.enum';
+import {
+  ExecutionModeEnum,
+  MarketModeEnum,
+  OrderSideEnum,
+  OrderStatusEnum,
+  OrderTypeEnum,
+} from 'src/constant/trading.enum';
 import { CreateOrderDto } from 'src/dto/order-dto/create-order.dto';
 import { GetOrdersDto } from 'src/dto/order-dto/get-orders.dto';
 import { PageDto, PageMetaDto } from 'src/dto/paginate.dto';
@@ -43,6 +50,8 @@ export class OrderService implements OnModuleInit {
     @Optional() private readonly credentialService?: ExchangeCredentialService,
     @Optional()
     private readonly binanceLiveAdapter?: BinanceLiveExecutionAdapter,
+    @Optional()
+    private readonly binanceFuturesAdapter?: BinanceFuturesExecutionAdapter,
   ) {}
 
   async onModuleInit() {
@@ -216,6 +225,10 @@ export class OrderService implements OnModuleInit {
         filledQuantity: '0.00000000',
         lockedCurrency,
         lockedAmount: '0.00000000',
+        marketMode: dto.marketMode || MarketModeEnum.SPOT,
+        positionSide: dto.positionSide ?? null,
+        leverage: dto.leverage || 1,
+        reduceOnly: Boolean(dto.reduceOnly),
         executionMode,
         credentialId,
         botId: dto.botId ?? null,
@@ -371,7 +384,10 @@ export class OrderService implements OnModuleInit {
         return 'ACK';
       }
 
-      if (!order.credentialId || !this.credentialService || !this.binanceLiveAdapter) {
+      const isFutures = order.marketMode === MarketModeEnum.FUTURES;
+      const adapter = isFutures ? this.binanceFuturesAdapter : this.binanceLiveAdapter;
+
+      if (!order.credentialId || !this.credentialService || !adapter) {
         order.status = OrderStatusEnum.REJECTED;
         order.rejectReason = 'Thiếu Exchange Credential hoặc Live Execution Adapter';
         await orderRepo.save(order);
@@ -386,7 +402,7 @@ export class OrderService implements OnModuleInit {
       );
       const latestTick = this.candleAggregator.getLatestPrice(order.symbol);
 
-      const execResult = await this.binanceLiveAdapter.placeOrder(order, credential, latestTick?.price);
+      const execResult = await adapter.placeOrder(order, credential, latestTick?.price);
 
       const updatedOrder = await this.persistLiveExecutionResult(order.id, execResult);
 
@@ -511,7 +527,11 @@ export class OrderService implements OnModuleInit {
             ord.credentialId,
             ord.executionMode,
           );
-          const remote = await this.binanceLiveAdapter.queryOrder(ord, cred);
+          const adapter =
+            ord.marketMode === MarketModeEnum.FUTURES && this.binanceFuturesAdapter
+              ? this.binanceFuturesAdapter
+              : this.binanceLiveAdapter;
+          const remote = await adapter.queryOrder(ord, cred);
 
           if (remote.status !== ord.status || remote.filledQuantity !== ord.filledQuantity) {
             const updated = await this.persistLiveExecutionResult(ord.id, remote);

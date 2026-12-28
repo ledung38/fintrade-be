@@ -235,6 +235,30 @@ export class BinanceRestService {
   }
 
   /**
+   * Lấy danh sách hợp đồng USDT-M Perpetual từ Binance Futures GET /fapi/v1/exchangeInfo
+   */
+  async fetchFuturesExchangeInfo(): Promise<
+    (BinanceExchangeSymbolRaw & { contractType?: string; marginAsset?: string })[]
+  > {
+    const response = await axios.get<{
+      symbols?: (BinanceExchangeSymbolRaw & { contractType?: string; marginAsset?: string })[];
+    }>(`${ENV.BINANCE.FUTURES_REST_URL}/fapi/v1/exchangeInfo`, { timeout: 15000 });
+    return response.data?.symbols || [];
+  }
+
+  /**
+   * Lấy Mark Price & Funding Rate hiện tại cho toàn bộ hợp đồng USDT-M Perpetual (GET /fapi/v1/premiumIndex)
+   */
+  async fetchFuturesPremiumIndex(): Promise<
+    { symbol: string; markPrice: string; lastFundingRate: string; nextFundingTime: number }[]
+  > {
+    const response = await axios.get<
+      { symbol: string; markPrice: string; lastFundingRate: string; nextFundingTime: number }[]
+    >(`${ENV.BINANCE.FUTURES_REST_URL}/fapi/v1/premiumIndex`, { timeout: 15000 });
+    return Array.isArray(response.data) ? response.data : [];
+  }
+
+  /**
    * Lấy thống kê 24h (lastPrice, quoteVolume) toàn sàn bằng 1 request GET /api/v3/ticker/24hr
    */
   async fetch24hrTickers(): Promise<Binance24hrTickerRaw[]> {

@@ -29,6 +29,27 @@ export class CandleAggregatorService {
     }
   >();
 
+  // Lưu trữ Mark Price & Funding Rate live từ Binance Futures (!markPrice@arr@1s)
+  private futuresMarkPrices = new Map<
+    string,
+    {
+      symbol: string;
+      markPrice: string;
+      fundingRate: string;
+      nextFundingTime: number;
+      timestamp: number;
+    }
+  >();
+
+  // Callback listeners khi có cập nhật Mark Price Futures (cho Liquidation Guard)
+  private readonly futuresMarkPriceListeners: ((data: {
+    symbol: string;
+    markPrice: string;
+    fundingRate: string;
+    nextFundingTime: number;
+    timestamp: number;
+  }) => void)[] = [];
+
   // Callback listeners khi có cập nhật sổ lệnh L2 từ Binance
   private readonly externalDepthListeners: ((symbol: string) => void)[] = [];
 
@@ -81,6 +102,56 @@ export class CandleAggregatorService {
    */
   onPriceUpdate(listener: (tick: MarketTick) => void): void {
     this.priceUpdateListeners.push(listener);
+  }
+
+  /**
+   * Đăng ký callback nhận cập nhật Mark Price Futures (!markPrice@arr@1s) cho Liquidation Guard
+   */
+  onFuturesMarkPrice(
+    listener: (data: {
+      symbol: string;
+      markPrice: string;
+      fundingRate: string;
+      nextFundingTime: number;
+      timestamp: number;
+    }) => void,
+  ): void {
+    this.futuresMarkPriceListeners.push(listener);
+  }
+
+  updateFuturesMarkPrice(
+    symbol: string,
+    markPrice: string,
+    fundingRate: string,
+    nextFundingTime: number,
+    timestamp = Date.now(),
+  ): void {
+    const upper = symbol.toUpperCase();
+    const record = {
+      symbol: upper,
+      markPrice,
+      fundingRate,
+      nextFundingTime,
+      timestamp,
+    };
+    this.futuresMarkPrices.set(upper, record);
+    for (const listener of this.futuresMarkPriceListeners) {
+      try {
+        listener(record);
+      } catch {
+        // Isolate listener error
+      }
+    }
+  }
+
+  getFuturesMarkPrice(symbol: string): {
+    symbol: string;
+    markPrice: string;
+    fundingRate: string;
+    nextFundingTime: number;
+    timestamp: number;
+  } | null {
+    return this.futuresMarkPrices.get(symbol.toUpperCase()) || null;
   }
 
   /**

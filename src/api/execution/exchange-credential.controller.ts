@@ -73,6 +73,19 @@ export class ExchangeCredentialController {
     return await this.credentialService.getLiveBalances(req.user.userId, id, refresh === 'true' || refresh === '1');
   }
 
+  @Get('/:id/futures')
+  @ApiOperation({
+    summary: 'Lấy số dư & vị thế USDT-M Futures thực tế trên Binance (/fapi/v2/balance & /fapi/v2/positionRisk)',
+  })
+  @ApiHandleResponse({
+    summary: 'Get live Binance USDT-M Futures balances and positions',
+    type: Object,
+    httpStatus: HttpStatus.OK,
+  })
+  async getFuturesAccount(@Req() req: RequestAuth, @Param('id', ParseIntPipe) id: number) {
+    return await this.credentialService.getLiveFuturesAccount(req.user.userId, id);
+  }
+
   @Patch('/:id/risk')
   @ApiOperation({
     summary: 'Cập nhật Pre-Trade Risk Guard (Max Order Notional, Emergency Kill Switch, Active)',

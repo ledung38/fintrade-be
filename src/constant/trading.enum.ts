@@ -23,7 +23,14 @@ export enum LedgerReferenceTypeEnum {
   ORDER_UNLOCK = 'ORDER_UNLOCK', // Hoàn tiền khi hủy lệnh
   TRADE_SETTLEMENT = 'TRADE_SETTLEMENT', // Khấu trừ/cộng tiền khi khớp lệnh
   TRADING_FEE = 'TRADING_FEE', // Phí giao dịch
+  MARGIN_LOCK = 'MARGIN_LOCK', // Khóa ký quỹ USDT-M Isolated Margin (Futures)
+  MARGIN_UNLOCK = 'MARGIN_UNLOCK', // Giải phóng ký quỹ USDT-M khi đóng/giảm vị thế Futures
+  FUTURES_PNL_SETTLEMENT = 'FUTURES_PNL_SETTLEMENT', // Hạch toán Realized PnL USDT khi đóng vị thế Futures
+  FUNDING_FEE = 'FUNDING_FEE', // Phí/Thu nhập Funding Rate định kỳ 8h (Futures)
+  LIQUIDATION = 'LIQUIDATION', // Thanh lý vị thế Futures khi chạm liquidation_price
 }
+
+export const MAX_BOT_FUTURES_LEVERAGE = 5;
 
 export enum OrderSideEnum {
   BUY = 'BUY',

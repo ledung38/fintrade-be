@@ -6,7 +6,13 @@ import { CandleAggregatorService } from 'src/api/market/candle-aggregator.servic
 import { KlineBackfillService } from 'src/api/market/kline-backfill.service';
 import { Candlestick, KlineInterval } from 'src/api/market/market.interface';
 import { OrderRabbitmqService } from 'src/api/order/order-rabbitmq.service';
-import { ExecutionModeEnum, LedgerReferenceTypeEnum, OrderSideEnum } from 'src/constant/trading.enum';
+import {
+  ExecutionModeEnum,
+  LedgerReferenceTypeEnum,
+  MarketModeEnum,
+  OrderSideEnum,
+  PositionSideEnum,
+} from 'src/constant/trading.enum';
 import { Account } from 'src/entities/account.entity';
 import { BotConfig } from 'src/entities/bot-config.entity';
 import { BotEquitySnapshot } from 'src/entities/bot-equity-snapshot.entity';
@@ -156,10 +162,12 @@ export function computeEquityMetrics(initialCapitalUsdt: string, points: EquityP
  * Replay toàn bộ lệnh khớp theo thứ tự thời gian bằng BigNumber.js để xác thực 100% Realized PnL và vị thế.
  */
 export function replayBotTradesForAudit(
-  bot: Pick<BotConfig, 'id' | 'name' | 'executionMode' | 'realizedPnl'>,
+  bot: Pick<BotConfig, 'id' | 'name' | 'executionMode' | 'realizedPnl'> & { marketMode?: MarketModeEnum },
   trades: Trade[],
   storedPositions: BotPosition[],
 ): BotAuditResultDto {
+  const isFutures = bot.marketMode === MarketModeEnum.FUTURES;
+  // Spot: qty >= 0; Futures One-Way: qty > 0 (LONG), qty < 0 (SHORT)
   const stateBySymbol = new Map<string, { qty: BigNumber; avgEntry: BigNumber }>();
   let realizedPnlBN = new BigNumber(0);
   let totalFeesBN = new BigNumber(0);
@@ -185,7 +193,36 @@ export function replayBotTradesForAudit(
     };
 
     const isBuy = tr.takerSide === OrderSideEnum.BUY;
-    if (isBuy) {
+    if (isFutures) {
+      const signedDelta = isBuy ? qtyBN : qtyBN.negated();
+      totalFeesBN = totalFeesBN.plus(new BigNumber(isBuy ? tr.buyerFee || '0' : tr.sellerFee || '0'));
+
+      if (cur.qty.isZero() || cur.qty.isPositive() === signedDelta.isPositive()) {
+        // Mở mới hoặc tăng cùng chiều
+        const nextAbs = cur.qty.abs().plus(qtyBN);
+        const nextCost = cur.qty.abs().multipliedBy(cur.avgEntry).plus(qtyBN.multipliedBy(priceBN));
+        cur.qty = cur.qty.plus(signedDelta);
+        cur.avgEntry = nextAbs.isGreaterThan(0) ? nextCost.dividedBy(nextAbs) : new BigNumber(0);
+      } else {
+        // Giảm / đóng / đảo chiều
+        const closedQty = BigNumber.min(cur.qty.abs(), qtyBN);
+        if (closedQty.isGreaterThan(0) && cur.avgEntry.isGreaterThan(0)) {
+          const diff = cur.qty.isGreaterThan(0) ? priceBN.minus(cur.avgEntry) : cur.avgEntry.minus(priceBN);
+          realizedPnlBN = realizedPnlBN.plus(diff.multipliedBy(closedQty));
+        }
+        const nextSigned = cur.qty.plus(signedDelta);
+        if (nextSigned.isZero()) {
+          cur.qty = new BigNumber(0);
+          cur.avgEntry = new BigNumber(0);
+        } else if (nextSigned.isPositive() !== cur.qty.isPositive()) {
+          // Flip sang chiều ngược lại
+          cur.qty = nextSigned;
+          cur.avgEntry = priceBN;
+        } else {
+          cur.qty = nextSigned;
+        }
+      }
+    } else if (isBuy) {
       const nextQty = cur.qty.plus(qtyBN);
       const nextCost = cur.qty.multipliedBy(cur.avgEntry).plus(qtyBN.multipliedBy(priceBN));
       cur.qty = nextQty;
@@ -210,7 +247,11 @@ export function replayBotTradesForAudit(
 
   const storedMap = new Map<string, BotPosition>();
   for (const p of storedPositions) {
-    storedMap.set(p.symbol.toUpperCase(), p);
+    const sym = p.symbol.toUpperCase();
+    const existing = storedMap.get(sym);
+    if (!existing || new BigNumber(p.quantity || '0').isGreaterThan(existing.quantity || '0')) {
+      storedMap.set(sym, p);
+    }
   }
 
   const allSymbols = new Set<string>([...stateBySymbol.keys(), ...storedMap.keys()]);
@@ -225,8 +266,10 @@ export function replayBotTradesForAudit(
     };
     const stored = storedMap.get(sym);
     const storedQty = new BigNumber(stored?.quantity || '0');
+    const storedSignedQty =
+      isFutures && stored?.positionSide === PositionSideEnum.SHORT ? storedQty.negated() : storedQty;
     const storedAvg = new BigNumber(stored?.avgEntryPrice || '0');
-    const diffQty = storedQty.minus(replayed.qty);
+    const diffQty = storedSignedQty.minus(replayed.qty);
     const consistent = diffQty.abs().isLessThanOrEqualTo(epsilon);
 
     if (!consistent) {

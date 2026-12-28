@@ -30,6 +30,28 @@
       ]
     },
     {
+      "strategyCode": "smoke_test_long_short_5m",
+      "enabled": true,
+      "mode": "FUTURES_LONG_SHORT",
+      "universe": "TOP10",
+      "interval": "5m",
+      "maxWeight": 0.25,
+      "barrierTimeoutSec": 3.0,
+      "minBarsRequired": 25,
+      "requiresDerivatives": false,
+      "components": [
+        {
+          "id": "smoke_ls_5m",
+          "processor": "research_factory/alphas_generated/alpha_smoke_test_long_short.py",
+          "weight": 1.0,
+          "params": {
+            "delay": "1",
+            "rebalance_bars": "1"
+          }
+        }
+      ]
+    },
+    {
       "strategyCode": "smoke_test_5m",
       "enabled": false,
       "mode": "SPOT_LONG_ONLY",
@@ -431,6 +453,98 @@
             "days": "100",
             "mode": "13",
             "delay": "1"
+          }
+        }
+      ]
+    },
+    {
+      "strategyCode": "pool_futures_1d_top50_combo",
+      "enabled": true,
+      "mode": "FUTURES_LONG_SHORT",
+      "universe": "TOP50",
+      "interval": "1d",
+      "maxWeight": 0.15,
+      "barrierTimeoutSec": 5.0,
+      "minBarsRequired": 60,
+      "requiresDerivatives": true,
+      "components": [
+        {
+          "id": "fut_1d_39_carry",
+          "processor": "research_factory/pool_futures/1d/alphas/alpha_fut_1d_20261227_39.py",
+          "weight": 0.30,
+          "params": {
+            "delay": "1",
+            "step_days": "7",
+            "fr_days": "14",
+            "basis_days": "14",
+            "vol_days": "30",
+            "fr_w": "0.65"
+          }
+        },
+        {
+          "id": "fut_1d_70_ofi_carry_consensus",
+          "processor": "research_factory/pool_futures/1d/alphas/alpha_fut_1d_20261227_70.py",
+          "weight": 0.25,
+          "params": {
+            "delay": "1",
+            "step_days": "6",
+            "ofi_days": "20",
+            "fr_days": "14",
+            "vol_days": "30"
+          }
+        },
+        {
+          "id": "fut_1d_74_amihud_basis_consensus",
+          "processor": "research_factory/pool_futures/1d/alphas/alpha_fut_1d_20261227_74.py",
+          "weight": 0.20,
+          "params": {
+            "delay": "1",
+            "step_days": "7",
+            "eff_days": "14",
+            "basis_days": "12",
+            "vol_days": "30"
+          }
+        },
+        {
+          "id": "fut_1d_93_vol_activity_regime",
+          "processor": "research_factory/pool_futures/1d/alphas/alpha_fut_1d_20261227_93.py",
+          "weight": 0.25,
+          "params": {
+            "delay": "1",
+            "step_days": "7",
+            "v_fast": "7",
+            "v_slow": "35",
+            "sig_days": "14",
+            "fr_days": "12"
+          }
+        }
+      ]
+    },
+    {
+      "strategyCode": "pool_futures_1d_top30_combo",
+      "enabled": true,
+      "mode": "FUTURES_LONG_SHORT",
+      "universe": "TOP30",
+      "interval": "1d",
+      "maxWeight": 0.2,
+      "barrierTimeoutSec": 5.0,
+      "minBarsRequired": 60,
+      "requiresDerivatives": true,
+      "components": [
+        {
+          "id": "fut_1d_36_carry_mom",
+          "processor": "research_factory/pool_futures/1d/alphas/alpha_fut_1d_20261227_36.py",
+          "weight": 1.0,
+          "params": {
+            "delay": "1",
+            "step_days": "7",
+            "mom_days": "21",
+            "fr_days": "14",
+            "ofi_days": "14",
+            "vol_days": "30",
+            "mom_w": "0.45",
+            "fr_w": "0.43",
+            "ofi_w": "0.12"
           }
         }
       ]

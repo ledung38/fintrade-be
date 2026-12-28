@@ -1,5 +1,11 @@
-import { IsInt, IsOptional, Min } from 'class-validator';
-import { ExecutionModeEnum, OrderSideEnum, OrderTypeEnum } from 'src/constant/trading.enum';
+import { IsBoolean, IsInt, IsOptional, Max, Min } from 'class-validator';
+import {
+  ExecutionModeEnum,
+  MarketModeEnum,
+  OrderSideEnum,
+  OrderTypeEnum,
+  PositionSideEnum,
+} from 'src/constant/trading.enum';
 import {
   IsSwaggerEnum,
   IsSwaggerFinancialDecimal,
@@ -78,4 +84,20 @@ export class CreateOrderDto {
   @IsInt()
   @Min(1)
   botId?: number;
+
+  @IsOptional()
+  marketMode?: MarketModeEnum;
+
+  @IsOptional()
+  positionSide?: PositionSideEnum;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(5)
+  leverage?: number;
+
+  @IsOptional()
+  @IsBoolean()
+  reduceOnly?: boolean;
 }

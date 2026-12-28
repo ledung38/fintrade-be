@@ -41,14 +41,14 @@ export class CreateBotDto {
   @IsSwaggerNumber(
     {
       default: 1,
-      description: 'Đòn bẩy (mặc định 1 cho Spot, dự phòng Futures)',
+      description: 'Đòn bẩy (1 cho Spot, tối đa 5x cho Futures Isolated Margin)',
     },
     false,
   )
   @IsOptional()
   @IsInt()
   @Min(1)
-  @Max(125)
+  @Max(5)
   leverage?: number;
 
   @IsSwaggerEnum(

@@ -12,6 +12,8 @@ import { isValidSpotUsdtSymbol } from './universe.service';
 export class BinanceIngestionService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(BinanceIngestionService.name);
   private ws: WebSocket | null = null;
+  private futuresWs: WebSocket | null = null;
+  private futuresReconnectTimer: NodeJS.Timeout | null = null;
   private isDestroyed = false;
   private reconnectAttempts = 0;
   private hasConnectedOnce = false;
@@ -49,6 +51,7 @@ export class BinanceIngestionService implements OnModuleInit, OnModuleDestroy {
 
   onModuleInit() {
     this.connect();
+    this.connectFuturesMarkPrice();
     this.startWatchdog();
   }
 
@@ -58,11 +61,87 @@ export class BinanceIngestionService implements OnModuleInit, OnModuleDestroy {
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;
     }
+    if (this.futuresReconnectTimer) {
+      clearTimeout(this.futuresReconnectTimer);
+      this.futuresReconnectTimer = null;
+    }
     if (this.watchdogTimer) {
       clearInterval(this.watchdogTimer);
       this.watchdogTimer = null;
     }
     this.disconnect();
+    this.disconnectFuturesMarkPrice();
+  }
+
+  /**
+   * Luồng nhẹ `!markPrice@arr@1s` từ Binance USDT-M Futures WS (1 gói/giây toàn sàn):
+   * cấp Mark Price & Funding Rate realtime cho Paper Futures Engine và Liquidation Guard.
+   */
+  private connectFuturesMarkPrice(): void {
+    if (this.isDestroyed || this.futuresWs) return;
+    const base = ENV.BINANCE.FUTURES_WS_URL.replace(/\/+$/, '');
+    const url = `${base}/!markPrice@arr@1s`;
+
+    try {
+      const ws = new WebSocket(url);
+      this.futuresWs = ws;
+
+      ws.on('open', () => {
+        this.logger.log(`Connected Binance Futures MarkPrice stream: ${url}`);
+      });
+
+      ws.on('message', (raw: RawData) => {
+        try {
+          const parsed = JSON.parse(raw.toString());
+          if (!Array.isArray(parsed)) return;
+          const now = Date.now();
+          for (const item of parsed) {
+            if (!item || typeof item.s !== 'string' || typeof item.p !== 'string') continue;
+            if (!item.s.endsWith('USDT')) continue;
+            this.candleAggregator.updateFuturesMarkPrice?.(
+              item.s,
+              item.p,
+              typeof item.r === 'string' ? item.r : '0',
+              typeof item.T === 'number' ? item.T : 0,
+              typeof item.E === 'number' ? item.E : now,
+            );
+          }
+        } catch {
+          // Ignore malformed frame
+        }
+      });
+
+      ws.on('error', (err) => {
+        this.logger.debug(`Binance Futures MarkPrice WS error: ${err.message}`);
+      });
+
+      ws.on('close', () => {
+        if (this.futuresWs === ws) {
+          this.futuresWs = null;
+        }
+        if (!this.isDestroyed) {
+          if (this.futuresReconnectTimer) clearTimeout(this.futuresReconnectTimer);
+          this.futuresReconnectTimer = setTimeout(() => {
+            this.futuresReconnectTimer = null;
+            this.connectFuturesMarkPrice();
+          }, 5000);
+        }
+      });
+    } catch (err) {
+      this.logger.debug(`Failed to init Binance Futures MarkPrice WS: ${(err as Error).message}`);
+    }
+  }
+
+  private disconnectFuturesMarkPrice(): void {
+    if (this.futuresWs) {
+      try {
+        this.futuresWs.removeAllListeners();
+        this.futuresWs.terminate();
+      } catch {
+        // Ignore
+      }
+      this.futuresWs = null;
+    }
   }
 
   /**
