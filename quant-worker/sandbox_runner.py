@@ -196,6 +196,86 @@ def apply_long_only_and_cap(raw_vec: np.ndarray, max_weight: float = 1.0) -> np.
     return out
 
 
+def apply_long_short_and_cap(raw_vec: np.ndarray, max_weight: float = 1.0, neutralize: bool = True) -> np.ndarray:
+    """
+    Dollar-neutralize, cap |w_i| <= max_weight on each leg, and L1-normalize Futures weights
+    so sum(pos) == sum(|neg|) <= 0.5 and sum(|w|) <= 1.0 (1:1 parity with BQSim alpha_long_short).
+    """
+    out = np.zeros_like(raw_vec, dtype=np.float64)
+    idx = np.where(np.isfinite(raw_vec) & (np.abs(raw_vec) > EPS))[0]
+    if len(idx) == 0:
+        return out
+
+    vals = raw_vec[idx].astype(np.float64)
+    if neutralize and len(idx) >= 2:
+        vals = vals - float(np.mean(vals))
+
+    pos_mask = vals > EPS
+    neg_mask = vals < -EPS
+    if not np.any(pos_mask) or not np.any(neg_mask):
+        # Single-sided fallback when neutralize=False
+        if neutralize:
+            return out
+        l1 = float(np.sum(np.abs(vals)))
+        if l1 <= EPS:
+            return out
+        w_all = vals / l1
+        cap = float(max_weight)
+        if 0.0 < cap < 1.0 - 1e-12:
+            w_all = np.clip(w_all, -cap, cap)
+        out[idx] = w_all
+        return out
+
+    def _cap_side(side_vals: np.ndarray, target_sum: float, cap_val: float) -> np.ndarray:
+        n = len(side_vals)
+        s = float(np.sum(side_vals))
+        if n == 0 or s <= EPS:
+            return np.zeros(n, dtype=np.float64)
+        w = side_vals * (target_sum / s)
+        if cap_val <= 0.0 or cap_val >= 1.0 - 1e-12:
+            return w
+        if n * cap_val <= target_sum + 1e-9:
+            return np.full(n, cap_val, dtype=np.float64)
+        fixed = np.zeros(n, dtype=bool)
+        for _ in range(n + 1):
+            over = (~fixed) & (w > cap_val + 1e-12)
+            if not np.any(over):
+                break
+            w[over] = cap_val
+            fixed[over] = True
+            rem = max(target_sum - float(np.sum(w[fixed])), 0.0)
+            free_sum = float(np.sum(w[~fixed]))
+            if free_sum <= EPS or rem <= EPS:
+                w[~fixed] = 0.0
+                break
+            w[~fixed] *= rem / free_sum
+        return w
+
+    cap = float(max_weight)
+    w_pos = _cap_side(vals[pos_mask], 0.5, cap)
+    w_neg = _cap_side(-vals[neg_mask], 0.5, cap)
+
+    if neutralize:
+        s_pos = float(np.sum(w_pos))
+        s_neg = float(np.sum(w_neg))
+        common = min(s_pos, s_neg)
+        if common <= EPS:
+            return out
+        if s_pos > common + 1e-12:
+            w_pos *= common / s_pos
+        if s_neg > common + 1e-12:
+            w_neg *= common / s_neg
+
+    tot_l1 = float(np.sum(w_pos) + np.sum(w_neg))
+    if tot_l1 > 1.0 + 1e-12:
+        w_pos /= tot_l1
+        w_neg /= tot_l1
+
+    out[idx[pos_mask]] = w_pos
+    out[idx[neg_mask]] = -w_neg
+    return out
+
+
 def resolve_component_weights(components):
     n = len(components)
     if n == 0:
@@ -293,8 +373,7 @@ def main():
         elif mode == "SPOT_LONG_ONLY":
             final_w = apply_long_only_and_cap(combined, max_weight=max_weight)
         else:
-            l1_tot = float(np.sum(np.abs(combined)))
-            final_w = combined / l1_tot if l1_tot > EPS else np.zeros((num_tickers,), dtype=np.float64)
+            final_w = apply_long_short_and_cap(combined, max_weight=max_weight, neutralize=True)
 
         results[str(di)] = [float(x) for x in final_w]
 

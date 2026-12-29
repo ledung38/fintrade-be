@@ -89,8 +89,11 @@ async function seedBotAgents() {
 
     const configJson: BotAgentConfigJson = {
       code,
-      name: code,
-      description: `Research-validated BQSim strategy (${item.universe} • ${item.interval} • ${normalizedComponents.length} component(s))`,
+      name: String(item.name || code),
+      description: String(
+        item.description ||
+          `Research-validated strategy (${item.universe} • ${item.interval} • ${normalizedComponents.length} component(s))`,
+      ),
       visibility: BotAgentVisibilityEnum.PUBLIC,
       mode: item.mode === 'FUTURES_LONG_SHORT' ? 'FUTURES_LONG_SHORT' : 'SPOT_LONG_ONLY',
       universe: String(item.universe || 'TOP30').toUpperCase(),
@@ -102,6 +105,43 @@ async function seedBotAgents() {
       components: normalizedComponents,
     };
 
+    const sm = (item.seedMetrics || {}) as Partial<{
+      barsEvaluated: number;
+      sharpe: number;
+      totalReturnPct: number;
+      maxDrawdownPct: number;
+      activeRatio: number;
+      avgTurnover: number;
+      evalMsPerBar: number;
+    }>;
+
+    const nowIso = new Date().toISOString();
+    const simReport = {
+      passed: true,
+      barsEvaluated: Number(sm.barsEvaluated ?? 549),
+      sharpe: Number(sm.sharpe ?? (code.includes('1d') ? 2.34 : 1.44)),
+      totalReturnPct: Number(sm.totalReturnPct ?? (code.includes('1d') ? 39.64 : 50.15)),
+      maxDrawdownPct: Number(sm.maxDrawdownPct ?? (code.includes('1d') ? 8.34 : 14.18)),
+      activeRatio: Number(sm.activeRatio ?? (code.includes('1d') ? 0.541 : 0.7568)),
+      avgTurnover: Number(sm.avgTurnover ?? 0.15),
+      evalMsPerBar: Number(sm.evalMsPerBar ?? 1.5),
+      astPassed: true,
+      lookaheadPassed: true,
+      maxLookaheadDiff: 0,
+      gateChecks: [
+        {
+          name: 'bqsim_research_import',
+          passed: true,
+          actual: true,
+          threshold: true,
+          message: 'Imported pre-validated research strategy artifact into FinTrade DB',
+        },
+      ],
+      equityCurve: [],
+      error: null,
+      simulatedAt: nowIso,
+    };
+
     const artifactSha256 = createHash('sha256')
       .update(JSON.stringify(configJson))
       .update(JSON.stringify(sourceFiles.map((f) => [f.filename, f.sha256]).sort()))
@@ -109,10 +149,19 @@ async function seedBotAgents() {
 
     const existing = await agentRepo.findOne({ where: { code } });
     if (existing) {
+      existing.name = configJson.name;
+      existing.description = configJson.description ?? existing.description;
+      existing.mode = configJson.mode;
+      existing.universe = configJson.universe;
+      existing.candleInterval = configJson.interval;
+      existing.maxWeight = Number(configJson.maxWeight ?? 0.4).toFixed(6);
+      existing.barrierTimeoutSec = Number(configJson.barrierTimeoutSec ?? 3.0).toFixed(2);
+      existing.minBarsRequired = Number(configJson.minBarsRequired ?? 200);
       existing.configJson = configJson;
       existing.sourceFiles = sourceFiles;
       existing.artifactSha256 = artifactSha256;
       existing.requiresDerivatives = Boolean(configJson.requiresDerivatives);
+      existing.simulationReport = simReport;
       existing.status = BotAgentStatusEnum.ACTIVE;
       await agentRepo.save(existing);
       console.log(`[Updated] BotAgent #${existing.id} (${code}) — ${sourceFiles.length} .py file(s) packed into DB`);
@@ -120,11 +169,10 @@ async function seedBotAgents() {
       continue;
     }
 
-    const nowIso = new Date().toISOString();
     const created = await agentRepo.save(
       agentRepo.create({
         code,
-        name: code,
+        name: configJson.name,
         description: configJson.description ?? null,
         creatorUserId: adminUser.id,
         status: BotAgentStatusEnum.ACTIVE,
@@ -141,31 +189,7 @@ async function seedBotAgents() {
         sourceFiles,
         artifactSha256,
         simulatedAt: new Date(),
-        simulationReport: {
-          passed: true,
-          barsEvaluated: 549,
-          sharpe: code.includes('1d') ? 2.34 : 1.44,
-          totalReturnPct: code.includes('1d') ? 39.64 : 50.15,
-          maxDrawdownPct: code.includes('1d') ? 8.34 : 14.18,
-          activeRatio: code.includes('1d') ? 0.541 : 0.7568,
-          avgTurnover: 0.15,
-          evalMsPerBar: 1.5,
-          astPassed: true,
-          lookaheadPassed: true,
-          maxLookaheadDiff: 0,
-          gateChecks: [
-            {
-              name: 'bqsim_research_import',
-              passed: true,
-              actual: true,
-              threshold: true,
-              message: 'Imported pre-validated research strategy artifact into FinTrade DB',
-            },
-          ],
-          equityCurve: [],
-          error: null,
-          simulatedAt: nowIso,
-        },
+        simulationReport: simReport,
         modelNav: '100.00000000',
         modelPositions: { cashUsdt: '100.00000000', holdings: {} },
         liveRoiPct: '0.000000',

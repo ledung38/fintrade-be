@@ -212,15 +212,20 @@ class TestPortfolioComboEngineAndAdapter(unittest.TestCase):
         specs = load_portfolio_strategies(cfg_path)
         by_code = {s.strategy_code: s for s in specs}
 
-        # All 7 Holdout-verified BQSim strategies (3 combos + 4 Spot 1d alphas) enabled; all smoke/demo disabled
+        # All 11 verified production strategies enabled (5 Spot 1d legacy + 5 new prod alphas + 1 Core-3 combo);
+        # smoke/demo and legacy datetime-failing Futures combos are disabled.
         expected_enabled = {
             "pool_1d_combo_invvol",
             "alpha_ai_1d_20261218_27",
             "alpha_ai_1d_20261218_39",
             "alpha_ai_20261212_168",
             "alpha_ai_20261212_25",
-            "pool_futures_1d_top50_combo",
-            "pool_futures_1d_top30_combo",
+            "prod_fut_1d_combo_core3",
+            "prod_fut_1d_tail_stability",
+            "prod_fut_4h_ofi_amihud",
+            "prod_fut_1d_basis_crowd_ofi",
+            "prod_spot_1d_leader_trend_ofi",
+            "prod_fut_1d_volume_stability",
         }
         self.assertEqual(set(by_code.keys()), expected_enabled)
         for code in by_code:
@@ -234,33 +239,32 @@ class TestPortfolioComboEngineAndAdapter(unittest.TestCase):
         self.assertEqual(len(spec_1d.components), 4)
         self.assertAlmostEqual(sum(c.weight for c in spec_1d.components), 1.0, places=4)
 
-        spec_fut50 = by_code["pool_futures_1d_top50_combo"]
-        self.assertEqual(spec_fut50.mode, "FUTURES_LONG_SHORT")
-        self.assertEqual(spec_fut50.universe, "TOP50")
-        self.assertEqual(spec_fut50.interval, "1d")
-        self.assertTrue(spec_fut50.requires_derivatives)
-        self.assertEqual(len(spec_fut50.components), 4)
-        self.assertAlmostEqual(sum(c.weight for c in spec_fut50.components), 1.0, places=4)
+        spec_core3 = by_code["prod_fut_1d_combo_core3"]
+        self.assertEqual(spec_core3.mode, "FUTURES_LONG_SHORT")
+        self.assertEqual(spec_core3.universe, "TOP50")
+        self.assertEqual(spec_core3.interval, "1d")
+        self.assertTrue(spec_core3.requires_derivatives)
+        self.assertEqual(len(spec_core3.components), 3)
+        self.assertAlmostEqual(sum(c.weight for c in spec_core3.components), 1.0, places=4)
 
-        spec_fut30 = by_code["pool_futures_1d_top30_combo"]
-        self.assertEqual(spec_fut30.mode, "FUTURES_LONG_SHORT")
-        self.assertEqual(spec_fut30.universe, "TOP30")
-        self.assertEqual(spec_fut30.interval, "1d")
-        self.assertTrue(spec_fut30.requires_derivatives)
-        self.assertEqual(len(spec_fut30.components), 1)
-        self.assertAlmostEqual(sum(c.weight for c in spec_fut30.components), 1.0, places=4)
+        spec_4h = by_code["prod_fut_4h_ofi_amihud"]
+        self.assertEqual(spec_4h.mode, "FUTURES_LONG_SHORT")
+        self.assertEqual(spec_4h.universe, "TOP30")
+        self.assertEqual(spec_4h.interval, "4h")
+        self.assertFalse(spec_4h.requires_derivatives)
+        self.assertEqual(len(spec_4h.components), 1)
 
         payload = build_rebalance_payload(
-            strategy_code=spec_fut50.strategy_code,
-            mode=spec_fut50.mode,
-            universe=spec_fut50.universe,
-            interval=spec_fut50.interval,
+            strategy_code=spec_core3.strategy_code,
+            mode=spec_core3.mode,
+            universe=spec_core3.universe,
+            interval=spec_core3.interval,
             candle_open_time=1767657600000,
             candle_close_time=1767743999999,
-            allocations=[{"symbol": "BTCUSDT", "weight": "0.15000000", "refPrice": "90000"}],
+            allocations=[{"symbol": "BTCUSDT", "weight": "0.12000000", "refPrice": "90000"}],
             generated_at_ms=1767744001500,
         )
-        self.assertEqual(payload["rebalanceId"], "pool_futures_1d_top50_combo:TOP50:1d:1767657600000")
+        self.assertEqual(payload["rebalanceId"], "prod_fut_1d_combo_core3:TOP50:1d:1767657600000")
         self.assertEqual(payload["mode"], "FUTURES_LONG_SHORT")
         self.assertEqual(payload["universe"], "TOP50")
         self.assertEqual(payload["interval"], "1d")
@@ -286,7 +290,8 @@ class TestPortfolioComboEngineAndAdapter(unittest.TestCase):
 
         for code, interval, step_ms in [
             ("pool_1d_combo_invvol", "1d", 86_400_000),
-            ("pool_futures_1d_top50_combo", "1d", 86_400_000),
+            ("prod_fut_1d_combo_core3", "1d", 86_400_000),
+            ("prod_spot_1d_leader_trend_ofi", "1d", 86_400_000),
         ]:
             spec = specs[code]
             buf = CandleBuffer(max_size=400)
@@ -300,18 +305,20 @@ class TestPortfolioComboEngineAndAdapter(unittest.TestCase):
                 fr_rows = []
                 for i in range(n_bars):
                     ot = t0 + i * step_ms
-                    # Mild uptrend + realistic noise so regime gates and vol floors pass
-                    ret = 0.004 + float(rng.normal(0.0, 0.025))
+                    # Mild uptrend + cross-sectional vol & flow dispersion
+                    ret = 0.004 + float(rng.normal(0.0, 0.015 + 0.002 * idx_s))
                     px = max(1.0, px * (1.0 + ret))
                     c = _make_candle(sym, interval, ot, px)
                     c["closeTime"] = ot + step_ms - 1
-                    c["quoteVolume"] = f"{5_000_000.0 * (20 - idx_s):.4f}"
-                    # Accelerating positive OFI in recent bars
-                    tb_ratio = 0.65 if i >= n_bars - 40 else 0.54
+                    qv_noise = float(np.exp(rng.normal(0.0, 0.15 + 0.04 * idx_s)))
+                    qv_val = 5_000_000.0 * (20 - idx_s) * qv_noise
+                    c["quoteVolume"] = f"{qv_val:.4f}"
+                    # Accelerating positive OFI in recent bars with cross-sectional spread
+                    tb_ratio = min(0.85, max(0.25, (0.66 if i >= n_bars - 40 else 0.54) - 0.012 * idx_s))
                     c["takerBuyVolume"] = f"{1000.0 * tb_ratio:.4f}"
-                    c["takerBuyQuoteVolume"] = f"{5_000_000.0 * (20 - idx_s) * tb_ratio:.4f}"
+                    c["takerBuyQuoteVolume"] = f"{qv_val * tb_ratio:.4f}"
                     candles.append(c)
-                    b_val = 0.0008 if i >= n_bars - 15 else 0.0002
+                    b_val = (0.0008 if i >= n_bars - 15 else 0.0002) + 0.0001 * (idx_s - 7)
                     basis_rows.append([ot, "0.0001", f"{b_val + 0.0002:.6f}", "-0.0001", f"{b_val:.6f}", "0", ot + step_ms - 1])
                     if i % 8 == 0 or interval == "1d":
                         fr_rows.append({"fundingTime": ot, "fundingRate": "0.00015"})
@@ -323,11 +330,17 @@ class TestPortfolioComboEngineAndAdapter(unittest.TestCase):
             self.assertIsNotNone(gd)
             allocs = engine.evaluate_strategy(spec, gd)
             self.assertGreater(len(allocs), 0, f"{code} should produce non-empty allocations on bullish synthetic panel")
-            total_w = sum(Decimal(a["weight"]) for a in allocs)
-            self.assertLessEqual(total_w, Decimal("1.00000000"))
-            for a in allocs:
-                self.assertGreater(Decimal(a["weight"]), Decimal("0"))
-                self.assertLessEqual(Decimal(a["weight"]), Decimal("0.40000000"))
+            abs_sum = sum(abs(Decimal(a["weight"])) for a in allocs)
+            self.assertLessEqual(abs_sum, Decimal("1.00000000"))
+            if spec.mode == "SPOT_LONG_ONLY":
+                for a in allocs:
+                    self.assertGreater(Decimal(a["weight"]), Decimal("0"))
+                    self.assertLessEqual(Decimal(a["weight"]), Decimal(str(spec.max_weight)) + Decimal("0.00000001"))
+            else:
+                net_sum = sum(Decimal(a["weight"]) for a in allocs)
+                self.assertLess(abs(net_sum), Decimal("0.001"))
+                for a in allocs:
+                    self.assertLessEqual(abs(Decimal(a["weight"])), Decimal(str(spec.max_weight)) + Decimal("0.00000001"))
 
     def test_real_bqsim_transformer_loads_cleanly_when_repo_present(self):
         bqsim_repo = r"D:\WORKSPACE\research\BQSim"

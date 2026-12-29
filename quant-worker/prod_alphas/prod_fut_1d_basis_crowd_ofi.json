@@ -1,0 +1,30 @@
+{
+  "code": "prod_fut_1d_basis_crowd_ofi",
+  "name": "Prod Futures 1D: Basis Crowding Reversion x OFI",
+  "description": "Market-neutral & BTC-beta-neutral TOP50 USDT-M Futures strategy fading 7d-vs-30d perp-basis crowding when confirmed by 21d spot order-flow imbalance with 10-day overlapping tranche smoothing and real 1x funding tailwind.",
+  "visibility": "PUBLIC",
+  "mode": "FUTURES_LONG_SHORT",
+  "universe": "TOP50",
+  "interval": "1d",
+  "maxWeight": 0.12,
+  "barrierTimeoutSec": 5.0,
+  "minBarsRequired": 60,
+  "requiresDerivatives": true,
+  "components": [
+    {
+      "id": "basis_crowd_ofi_1d",
+      "file": "prod_fut_1d_basis_crowd_ofi.py",
+      "weight": 1.0,
+      "params": {
+        "delay": "1",
+        "basis_fast": "7",
+        "basis_slow": "30",
+        "ofi_days": "21",
+        "basis_weight": "0.55",
+        "smooth_days": "10",
+        "inv_vol_days": "20",
+        "max_weight": "0.12"
+      }
+    }
+  ]
+}

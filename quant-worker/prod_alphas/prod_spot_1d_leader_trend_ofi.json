@@ -1,0 +1,33 @@
+{
+  "code": "prod_spot_1d_leader_trend_ofi",
+  "name": "Prod Spot 1D: Defensive Macro-Leader Trend x OFI",
+  "description": "Zero-hardcoded-ticker Spot Long-Only strategy dynamically tracking the #1 most liquid crypto leader above 100d SMA with 30d t-stat >= 1.2, rotating into top-4 low-downside-vol positive-OFI TOP10 coins and preserving 100% USDT cash in bear markets.",
+  "visibility": "PUBLIC",
+  "mode": "SPOT_LONG_ONLY",
+  "universe": "TOP10",
+  "interval": "1d",
+  "maxWeight": 0.35,
+  "barrierTimeoutSec": 5.0,
+  "minBarsRequired": 120,
+  "requiresDerivatives": false,
+  "components": [
+    {
+      "id": "spot_leader_trend_ofi_1d",
+      "file": "prod_spot_1d_leader_trend_ofi.py",
+      "weight": 1.0,
+      "params": {
+        "delay": "1",
+        "tstat_days": "30",
+        "tstat_th": "1.2",
+        "macro_days": "100",
+        "hold_days": "5",
+        "smooth_days": "5",
+        "coin_sma_days": "25",
+        "vol_days": "45",
+        "ofi_days": "14",
+        "top_k": "4",
+        "max_weight": "0.35"
+      }
+    }
+  ]
+}

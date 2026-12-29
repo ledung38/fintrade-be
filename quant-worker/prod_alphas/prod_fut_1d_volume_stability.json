@@ -1,0 +1,27 @@
+{
+  "code": "prod_fut_1d_volume_stability",
+  "name": "Prod Futures 1D: Institutional Volume Stability",
+  "description": "Market-neutral & BTC-beta-neutral TOP50 USDT-M Futures strategy going Long steady institutional dollar-volume assets and Short erratic pump-and-dump volume-spiking altcoins (-std(log(quote_volume)) over 50d) with 10-day overlapping tranches.",
+  "visibility": "PUBLIC",
+  "mode": "FUTURES_LONG_SHORT",
+  "universe": "TOP50",
+  "interval": "1d",
+  "maxWeight": 0.12,
+  "barrierTimeoutSec": 5.0,
+  "minBarsRequired": 70,
+  "requiresDerivatives": false,
+  "components": [
+    {
+      "id": "volume_stability_1d",
+      "file": "prod_fut_1d_volume_stability.py",
+      "weight": 1.0,
+      "params": {
+        "delay": "1",
+        "vol_stab_days": "50",
+        "smooth_days": "10",
+        "inv_vol_days": "20",
+        "max_weight": "0.12"
+      }
+    }
+  ]
+}

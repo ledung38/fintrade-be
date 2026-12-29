@@ -179,8 +179,9 @@ def run_simulation_gate(
             if fr_mat is not None and di + 1 < len(fr_mat):
                 fr_row = np.nan_to_num(fr_mat[di + 1], nan=0.0, posinf=0.0, neginf=0.0)
                 fr_row = np.clip(fr_row, -0.05, 0.05)
-                bars_per_day = float(global_data.get("bars_per_day", 1) or 1)
-                funding_pnl = float(-np.dot(w, fr_row) * (3.0 / max(bars_per_day, 1.0)))
+                # funding_rate[di] is already the exact sum of funding settlements occurring within bar di
+                # (aggregated per bar by derivatives_client.load_funding_rows -> true 1x multiplier for all intervals)
+                funding_pnl = float(-np.dot(w, fr_row))
         net_ret = max(gross_pnl - fee_cost + funding_pnl, -0.99)
 
         nav *= 1.0 + net_ret

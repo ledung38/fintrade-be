@@ -1,0 +1,28 @@
+{
+  "code": "prod_fut_4h_ofi_amihud",
+  "name": "Prod Futures 4H: Order-Flow x Amihud Depth",
+  "description": "Market-neutral & BTC-beta-neutral TOP30 4H USDT-M Futures strategy combining 21-day Spot Order Flow Imbalance with Amihud institutional liquidity depth across 42 consecutive overlapping 4h tranches (7-day phase-invariant smoothing, zero derivatives dependency).",
+  "visibility": "PUBLIC",
+  "mode": "FUTURES_LONG_SHORT",
+  "universe": "TOP30",
+  "interval": "4h",
+  "maxWeight": 0.12,
+  "barrierTimeoutSec": 5.0,
+  "minBarsRequired": 180,
+  "requiresDerivatives": false,
+  "components": [
+    {
+      "id": "ofi_amihud_4h",
+      "file": "prod_fut_4h_ofi_amihud.py",
+      "weight": 1.0,
+      "params": {
+        "delay": "1",
+        "lookback_bars": "126",
+        "smooth_bars": "42",
+        "inv_vol_bars": "120",
+        "ofi_weight": "0.50",
+        "max_weight": "0.12"
+      }
+    }
+  ]
+}

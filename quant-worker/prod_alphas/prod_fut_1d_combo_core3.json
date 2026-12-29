@@ -1,0 +1,54 @@
+{
+  "code": "prod_fut_1d_combo_core3",
+  "name": "Prod Futures 1D Core-3 Netted Combo",
+  "description": "Internal-netted 1D TOP50 Futures Long/Short combo blending Tail-Risk Stability (35%), Perp-Basis Crowding Reversion x OFI (40%), and Institutional Volume Stability (25%) to minimize turnover and maximize Sharpe.",
+  "visibility": "PUBLIC",
+  "mode": "FUTURES_LONG_SHORT",
+  "universe": "TOP50",
+  "interval": "1d",
+  "maxWeight": 0.12,
+  "barrierTimeoutSec": 5.0,
+  "minBarsRequired": 70,
+  "requiresDerivatives": true,
+  "components": [
+    {
+      "id": "tail_stability_1d",
+      "file": "prod_fut_1d_tail_stability.py",
+      "weight": 0.35,
+      "params": {
+        "delay": "1",
+        "vol_days": "30",
+        "smooth_days": "10",
+        "inv_vol_days": "20",
+        "max_weight": "0.12"
+      }
+    },
+    {
+      "id": "basis_crowd_ofi_1d",
+      "file": "prod_fut_1d_basis_crowd_ofi.py",
+      "weight": 0.40,
+      "params": {
+        "delay": "1",
+        "basis_fast": "7",
+        "basis_slow": "30",
+        "ofi_days": "21",
+        "basis_weight": "0.55",
+        "smooth_days": "10",
+        "inv_vol_days": "20",
+        "max_weight": "0.12"
+      }
+    },
+    {
+      "id": "volume_stability_1d",
+      "file": "prod_fut_1d_volume_stability.py",
+      "weight": 0.25,
+      "params": {
+        "delay": "1",
+        "vol_stab_days": "50",
+        "smooth_days": "10",
+        "inv_vol_days": "20",
+        "max_weight": "0.12"
+      }
+    }
+  ]
+}

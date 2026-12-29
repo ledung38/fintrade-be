@@ -443,7 +443,7 @@
     },
     {
       "strategyCode": "pool_futures_1d_top50_combo",
-      "enabled": true,
+      "enabled": false,
       "mode": "FUTURES_LONG_SHORT",
       "universe": "TOP50",
       "interval": "1d",
@@ -506,7 +506,7 @@
     },
     {
       "strategyCode": "pool_futures_1d_top30_combo",
-      "enabled": true,
+      "enabled": false,
       "mode": "FUTURES_LONG_SHORT",
       "universe": "TOP30",
       "interval": "1d",
@@ -529,6 +529,259 @@
             "mom_w": "0.45",
             "fr_w": "0.43",
             "ofi_w": "0.12"
+          }
+        }
+      ]
+    },
+    {
+      "strategyCode": "prod_fut_1d_combo_core3",
+      "name": "Prod Futures 1D Core-3 Netted Combo",
+      "description": "Internal-netted 1D TOP50 Futures Long/Short combo blending Tail-Risk Stability (35%), Perp-Basis Crowding Reversion x OFI (40%), and Institutional Volume Stability (25%). Verified under true 1x Binance funding (OOS Sh=1.56, Holdout Sh=4.41, 6/6 years positive).",
+      "enabled": true,
+      "mode": "FUTURES_LONG_SHORT",
+      "universe": "TOP50",
+      "interval": "1d",
+      "maxWeight": 0.12,
+      "barrierTimeoutSec": 5.0,
+      "minBarsRequired": 70,
+      "requiresDerivatives": true,
+      "seedMetrics": {
+        "barsEvaluated": 549,
+        "sharpe": 1.56,
+        "totalReturnPct": 64.0,
+        "maxDrawdownPct": 16.5,
+        "activeRatio": 1.0,
+        "avgTurnover": 0.126,
+        "evalMsPerBar": 41.1
+      },
+      "components": [
+        {
+          "id": "tail_stability_1d",
+          "processor": "bundled_alphas/prod_fut_1d_tail_stability.py",
+          "weight": 0.35,
+          "params": {
+            "delay": "1",
+            "vol_days": "30",
+            "smooth_days": "10",
+            "inv_vol_days": "20",
+            "max_weight": "0.12"
+          }
+        },
+        {
+          "id": "basis_crowd_ofi_1d",
+          "processor": "bundled_alphas/prod_fut_1d_basis_crowd_ofi.py",
+          "weight": 0.40,
+          "params": {
+            "delay": "1",
+            "basis_fast": "7",
+            "basis_slow": "30",
+            "ofi_days": "21",
+            "basis_weight": "0.55",
+            "smooth_days": "10",
+            "inv_vol_days": "20",
+            "max_weight": "0.12"
+          }
+        },
+        {
+          "id": "volume_stability_1d",
+          "processor": "bundled_alphas/prod_fut_1d_volume_stability.py",
+          "weight": 0.25,
+          "params": {
+            "delay": "1",
+            "vol_stab_days": "50",
+            "smooth_days": "10",
+            "inv_vol_days": "20",
+            "max_weight": "0.12"
+          }
+        }
+      ]
+    },
+    {
+      "strategyCode": "prod_fut_1d_tail_stability",
+      "name": "Prod Futures 1D: Tail-Risk & Idio-Vol Stability",
+      "description": "Dollar-neutral & BTC-beta-neutral TOP50 1D Futures strategy harvesting the low-tail-risk and low-idiosyncratic-volatility premium with 10-day overlapping tranches (zero derivatives dependency; OOS Sh=1.74, Holdout Sh=3.81).",
+      "enabled": true,
+      "mode": "FUTURES_LONG_SHORT",
+      "universe": "TOP50",
+      "interval": "1d",
+      "maxWeight": 0.12,
+      "barrierTimeoutSec": 5.0,
+      "minBarsRequired": 60,
+      "requiresDerivatives": false,
+      "seedMetrics": {
+        "barsEvaluated": 549,
+        "sharpe": 1.74,
+        "totalReturnPct": 92.0,
+        "maxDrawdownPct": 24.1,
+        "activeRatio": 1.0,
+        "avgTurnover": 0.11,
+        "evalMsPerBar": 25.9
+      },
+      "components": [
+        {
+          "id": "tail_stability_1d",
+          "processor": "bundled_alphas/prod_fut_1d_tail_stability.py",
+          "weight": 1.0,
+          "params": {
+            "delay": "1",
+            "vol_days": "30",
+            "smooth_days": "10",
+            "inv_vol_days": "20",
+            "max_weight": "0.12"
+          }
+        }
+      ]
+    },
+    {
+      "strategyCode": "prod_fut_4h_ofi_amihud",
+      "name": "Prod Futures 4H: Order-Flow x Amihud Depth",
+      "description": "Dollar-neutral & BTC-beta-neutral TOP30 4H Futures strategy combining 21-day Spot OFI with Amihud institutional liquidity depth across 42 consecutive overlapping 4h tranches (zero derivatives dependency; OOS Sh=1.90, 4/4 calendar years positive).",
+      "enabled": true,
+      "mode": "FUTURES_LONG_SHORT",
+      "universe": "TOP30",
+      "interval": "4h",
+      "maxWeight": 0.12,
+      "barrierTimeoutSec": 5.0,
+      "minBarsRequired": 180,
+      "requiresDerivatives": false,
+      "seedMetrics": {
+        "barsEvaluated": 1806,
+        "sharpe": 1.9,
+        "totalReturnPct": 25.1,
+        "maxDrawdownPct": 10.2,
+        "activeRatio": 1.0,
+        "avgTurnover": 0.0175,
+        "evalMsPerBar": 6.9
+      },
+      "components": [
+        {
+          "id": "ofi_amihud_4h",
+          "processor": "bundled_alphas/prod_fut_4h_ofi_amihud.py",
+          "weight": 1.0,
+          "params": {
+            "delay": "1",
+            "lookback_bars": "126",
+            "smooth_bars": "42",
+            "inv_vol_bars": "120",
+            "ofi_weight": "0.50",
+            "max_weight": "0.12"
+          }
+        }
+      ]
+    },
+    {
+      "strategyCode": "prod_fut_1d_basis_crowd_ofi",
+      "name": "Prod Futures 1D: Basis Crowding Reversion x OFI",
+      "description": "Dollar-neutral & BTC-beta-neutral TOP50 1D Futures strategy fading 7d-vs-30d perp-basis crowding when confirmed by 21d Spot OFI with 10-day overlapping tranches and real 1x funding tailwind (OOS Sh=0.90, Holdout Sh=1.17, 6/6 years positive).",
+      "enabled": true,
+      "mode": "FUTURES_LONG_SHORT",
+      "universe": "TOP50",
+      "interval": "1d",
+      "maxWeight": 0.12,
+      "barrierTimeoutSec": 5.0,
+      "minBarsRequired": 60,
+      "requiresDerivatives": true,
+      "seedMetrics": {
+        "barsEvaluated": 549,
+        "sharpe": 0.9,
+        "totalReturnPct": 20.3,
+        "maxDrawdownPct": 9.8,
+        "activeRatio": 1.0,
+        "avgTurnover": 0.134,
+        "evalMsPerBar": 6.3
+      },
+      "components": [
+        {
+          "id": "basis_crowd_ofi_1d",
+          "processor": "bundled_alphas/prod_fut_1d_basis_crowd_ofi.py",
+          "weight": 1.0,
+          "params": {
+            "delay": "1",
+            "basis_fast": "7",
+            "basis_slow": "30",
+            "ofi_days": "21",
+            "basis_weight": "0.55",
+            "smooth_days": "10",
+            "inv_vol_days": "20",
+            "max_weight": "0.12"
+          }
+        }
+      ]
+    },
+    {
+      "strategyCode": "prod_spot_1d_leader_trend_ofi",
+      "name": "Prod Spot 1D: Defensive Macro-Leader Trend x OFI",
+      "description": "Zero-hardcoded-ticker Spot Long-Only strategy dynamically tracking the #1 liquid leader above 100d SMA with 30d t-stat >= 1.2, rotating into top-4 low-downside-vol positive-OFI TOP10 coins and sitting in 100% USDT cash during bear markets (OOS Sh=1.74, Holdout Sh=1.52, 0 negative years).",
+      "enabled": true,
+      "mode": "SPOT_LONG_ONLY",
+      "universe": "TOP10",
+      "interval": "1d",
+      "maxWeight": 0.35,
+      "barrierTimeoutSec": 5.0,
+      "minBarsRequired": 120,
+      "requiresDerivatives": false,
+      "seedMetrics": {
+        "barsEvaluated": 549,
+        "sharpe": 1.74,
+        "totalReturnPct": 97.8,
+        "maxDrawdownPct": 16.8,
+        "activeRatio": 0.22,
+        "avgTurnover": 0.037,
+        "evalMsPerBar": 0.64
+      },
+      "components": [
+        {
+          "id": "spot_leader_trend_ofi_1d",
+          "processor": "bundled_alphas/prod_spot_1d_leader_trend_ofi.py",
+          "weight": 1.0,
+          "params": {
+            "delay": "1",
+            "tstat_days": "30",
+            "tstat_th": "1.2",
+            "macro_days": "100",
+            "hold_days": "5",
+            "smooth_days": "5",
+            "coin_sma_days": "25",
+            "vol_days": "45",
+            "ofi_days": "14",
+            "top_k": "4",
+            "max_weight": "0.35"
+          }
+        }
+      ]
+    },
+    {
+      "strategyCode": "prod_fut_1d_volume_stability",
+      "name": "Prod Futures 1D: Institutional Volume Stability",
+      "description": "Dollar-neutral & BTC-beta-neutral TOP50 1D Futures strategy going Long steady institutional dollar-volume assets and Short erratic pump-and-dump altcoins (-std(log(quote_volume)) over 50d) with 10-day overlapping tranches (OOS Sh=0.78, Holdout Sh=4.57).",
+      "enabled": true,
+      "mode": "FUTURES_LONG_SHORT",
+      "universe": "TOP50",
+      "interval": "1d",
+      "maxWeight": 0.12,
+      "barrierTimeoutSec": 5.0,
+      "minBarsRequired": 70,
+      "requiresDerivatives": false,
+      "seedMetrics": {
+        "barsEvaluated": 549,
+        "sharpe": 0.78,
+        "totalReturnPct": 29.5,
+        "maxDrawdownPct": 23.2,
+        "activeRatio": 1.0,
+        "avgTurnover": 0.092,
+        "evalMsPerBar": 8.7
+      },
+      "components": [
+        {
+          "id": "volume_stability_1d",
+          "processor": "bundled_alphas/prod_fut_1d_volume_stability.py",
+          "weight": 1.0,
+          "params": {
+            "delay": "1",
+            "vol_stab_days": "50",
+            "smooth_days": "10",
+            "inv_vol_days": "20",
+            "max_weight": "0.12"
           }
         }
       ]

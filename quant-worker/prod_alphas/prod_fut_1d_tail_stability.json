@@ -1,0 +1,27 @@
+{
+  "code": "prod_fut_1d_tail_stability",
+  "name": "Prod Futures 1D: Tail-Risk & Idio-Vol Stability",
+  "description": "Market-neutral & BTC-beta-neutral TOP50 USDT-M Futures strategy harvesting the low-tail-risk and low-idiosyncratic-volatility risk premium with 10-day overlapping tranche smoothing (zero derivatives dependency).",
+  "visibility": "PUBLIC",
+  "mode": "FUTURES_LONG_SHORT",
+  "universe": "TOP50",
+  "interval": "1d",
+  "maxWeight": 0.12,
+  "barrierTimeoutSec": 5.0,
+  "minBarsRequired": 60,
+  "requiresDerivatives": false,
+  "components": [
+    {
+      "id": "tail_stability_1d",
+      "file": "prod_fut_1d_tail_stability.py",
+      "weight": 1.0,
+      "params": {
+        "delay": "1",
+        "vol_days": "30",
+        "smooth_days": "10",
+        "inv_vol_days": "20",
+        "max_weight": "0.12"
+      }
+    }
+  ]
+}

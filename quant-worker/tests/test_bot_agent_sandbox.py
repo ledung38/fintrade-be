@@ -259,6 +259,78 @@ class Alpha:
         for a in allocs:
             self.assertLessEqual(Decimal(a["weight"]), Decimal("0.40000000"))
 
+    def test_sandbox_futures_enforces_dollar_neutrality_and_max_weight_cap(self):
+        gd = _build_synthetic_panel(n_bars=40, trend=0.002, seed=13)
+        # Deliberately biased & uncapped raw alpha: [10.0, 2.0, 1.0, 0.5, 0.5] -> all positive raw scores!
+        raw_alpha = """
+class Alpha:
+    def create(self, global_data, xml_node):
+        pass
+    def generate(self, di):
+        vals = [10.0, 2.0, 1.0, 0.5, 0.5]
+        for i, v in enumerate(vals[:len(self.alpha)]):
+            self.alpha[i] = v
+"""
+        res = run_bundle_in_sandbox(
+            source_files={"biased.py": raw_alpha},
+            components=[{"id": "biased", "file": "biased.py", "weight": 1.0, "params": {}}],
+            global_data=gd,
+            universe="TOP10",
+            mode="FUTURES_LONG_SHORT",
+            max_weight=0.25,
+            di_list=[30],
+            timeout_sec=15.0,
+        )
+        self.assertTrue(res.ok, f"Sandbox failed: {res.error}")
+        w = res.weights_by_di[30]
+        # Must be exact dollar-neutral, capped at max_weight=0.25, and L1 <= 1.0
+        self.assertAlmostEqual(float(np.sum(w)), 0.0, places=6)
+        self.assertLessEqual(float(np.max(np.abs(w))), 0.25 + 1e-6)
+        self.assertLessEqual(float(np.sum(np.abs(w))), 1.0 + 1e-6)
+        self.assertGreater(float(np.sum(np.abs(w))), 0.4)
+
+    def test_futures_simulation_uses_true_1x_funding_without_bar_multiplier_bug(self):
+        # Zero price movement + constant funding_rate = +0.0010 on ticker 0 (SHORT -0.5) and 0.0 on ticker 1 (LONG +0.5).
+        # True 1x funding PnL per bar = -(-0.5 * 0.0010) = +0.0005/bar (regardless of bars_per_day = 1 or 6!).
+        # With the old buggy (3.0 / bars_per_day), 1d would falsely earn 3x (+0.0015/bar) and 4h would earn 0.5x (+0.00025/bar).
+        fixed_ls = """
+class Alpha:
+    def create(self, global_data, xml_node):
+        pass
+    def generate(self, di):
+        self.alpha[0] = -1.0
+        self.alpha[1] = 1.0
+"""
+        for bars_per_day in (1, 6):
+            gd = _build_synthetic_panel(n_bars=30, trend=0.0, seed=19)
+            gd["return"][:] = 0.0
+            gd["funding_rate"][:] = 0.0
+            gd["funding_rate"][:, 0] = 0.0010  # Positive funding on shorted coin 0
+            gd["bars_per_day"] = bars_per_day
+            gd["periods_per_year"] = 365 * bars_per_day
+
+            report = run_simulation_gate(
+                source_files={"fixed_ls.py": fixed_ls},
+                components=[{"id": "fixed_ls", "file": "fixed_ls.py", "weight": 1.0, "params": {}}],
+                global_data=gd,
+                universe="TOP10",
+                mode="FUTURES_LONG_SHORT",
+                max_weight=0.50,
+                min_bars_required=10,
+                thresholds=SimulationGateThresholds(min_sharpe=-10.0, min_return_pct=-99.0),
+            )
+            self.assertEqual(report["barsEvaluated"], 19)
+            # First bar pays initial entry fee (1.0 * 0.0005 = 0.0005), every bar earns +0.0005 funding (zero TVR after bar 1).
+            # Expected net NAV = 100 * (1 + 0.0) * (1 + 0.0005)^18 = 100.9038% -> totalReturnPct ~= +0.9038%
+            # (Buggy 3x on 1d would give ~+2.79% and buggy 0.5x on 4h would give ~+0.42%!)
+            expected_ret_pct = ((1.0005 ** 18) - 1.0) * 100.0
+            self.assertAlmostEqual(
+                report["totalReturnPct"],
+                expected_ret_pct,
+                places=2,
+                msg=f"Funding must be exact 1x for bars_per_day={bars_per_day}",
+            )
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
